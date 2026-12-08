@@ -40,11 +40,11 @@ public class TopReborn
     const string UpdateInfo =
         $"""
          {Version}
-         1. 在 Coda 佬的帮助下修复了队友视角下的自动面向功能。
+         1. 适配超新版鸭鸭
          """;
 
     private const string Name = "绝欧精装 Reborn";
-    private const string Version = "0.0.0.19";
+    private const string Version = "0.0.0.20";
     private const string DebugVersion = "a";
 
     private const bool Debugging = false;
@@ -5706,6 +5706,9 @@ public static class SpecialFunction
         return ptr is not null && ptr->IsPlayerMoving;
     }
     
+    private static unsafe void SetRenderFlags(VisibilityFlags* flagsPtr, VisibilityFlags value) => *flagsPtr = value;
+    private static unsafe void SetRenderFlags(int* flagsPtr, VisibilityFlags value) => *flagsPtr = (int)value;
+
     public static unsafe void WriteVisible(this ScriptAccessory sa, IGameObject? actor, bool visible)
     {
         const VisibilityFlags VISIBLE_FLAG = VisibilityFlags.None;
@@ -5713,7 +5716,7 @@ public static class SpecialFunction
         try
         {
             var flagsPtr = &((GameObject*)actor?.Address)->RenderFlags;
-            *flagsPtr = visible ? VISIBLE_FLAG : INVISIBILITY_FLAG;
+            SetRenderFlags(flagsPtr, visible ? VISIBLE_FLAG : INVISIBILITY_FLAG);
         }
         catch (Exception e)
         {
