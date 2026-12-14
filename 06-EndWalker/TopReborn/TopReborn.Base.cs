@@ -45,7 +45,7 @@ public partial class TopReborn
     private const string Version = "0.0.0.21";
     private const string DebugVersion = "a";
 
-    public const bool Debugging = true;
+    public const bool Debugging = false;
 
     private int _runId = 0;
 
