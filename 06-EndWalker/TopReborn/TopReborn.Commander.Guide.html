@@ -1,0 +1,1813 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TopReborn 指挥模式标点规则交互式图解</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg-elev: #161b22;
+    --bg-card: #1c222b;
+    --bg-arena: #0b1018;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --accent: #58a6ff;
+    --accent-soft: rgba(88, 166, 255, 0.14);
+    --safe: #3fb950;
+    --safe-soft: rgba(63, 185, 80, 0.16);
+    --warn: #d29922;
+    --warn-soft: rgba(210, 153, 34, 0.16);
+    --danger: #f85149;
+    --danger-soft: rgba(248, 81, 73, 0.16);
+    --atk: #e85d4a;
+    --bind: #58a6ff;
+    --stop: #f0883e;
+    --square: #b392f0;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  html[data-theme="light"] {
+    --bg: #f6f8fa;
+    --bg-elev: #ffffff;
+    --bg-card: #ffffff;
+    --bg-arena: #eef2f7;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #59636e;
+    --accent: #0969da;
+    --accent-soft: rgba(9, 105, 218, 0.1);
+    --safe: #1a7f37;
+    --safe-soft: rgba(26, 127, 55, 0.12);
+    --warn: #9a6700;
+    --warn-soft: rgba(154, 103, 0, 0.12);
+    --danger: #cf222e;
+    --danger-soft: rgba(207, 34, 46, 0.12);
+    --atk: #cf222e;
+    --bind: #0969da;
+    --stop: #bc4c00;
+    --square: #8250df;
+    --shadow: 0 4px 16px rgba(31, 35, 40, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  code, .mono {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    background: var(--accent-soft);
+    color: var(--accent);
+    padding: 1px 6px;
+    border-radius: 5px;
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+  }
+  .header-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .title-block h1 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+  .title-block p {
+    margin: 2px 0 0;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .nav-bar {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 8px 20px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .nav-pill {
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.15s ease;
+  }
+  .nav-pill:hover, .nav-pill.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  main {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    scroll-margin-top: 120px;
+  }
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-head h2 {
+    margin: 0;
+    font-size: 1.15rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .phase-tag {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid rgba(88, 166, 255, 0.35);
+  }
+  .clear-tag {
+    font-size: 0.8rem;
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: var(--safe-soft);
+    color: var(--safe);
+    border: 1px solid rgba(63, 185, 80, 0.35);
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: minmax(300px, 430px) 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 920px) {
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+
+  .arena-box {
+    background: var(--bg-arena);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .arena-box svg {
+    width: 100%;
+    max-width: 390px;
+    height: auto;
+    display: block;
+    user-select: none;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  button.btn {
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.84rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  button.btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  button.btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.btn.ghost {
+    background: transparent;
+  }
+
+  .legend-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 10px 0;
+  }
+  .mk {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .mk-atk { background: rgba(232, 93, 74, 0.16); color: var(--atk); border-color: rgba(232, 93, 74, 0.45); }
+  .mk-bind { background: rgba(88, 166, 255, 0.16); color: var(--bind); border-color: rgba(88, 166, 255, 0.45); }
+  .mk-stop { background: rgba(240, 136, 62, 0.18); color: var(--stop); border-color: rgba(240, 136, 62, 0.45); }
+  .mk-square { background: rgba(179, 146, 240, 0.18); color: var(--square); border-color: rgba(179, 146, 240, 0.45); }
+  .mk-none { background: rgba(139, 148, 158, 0.12); color: var(--text-muted); border-color: var(--border); font-weight: 500; }
+
+  .prio-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    margin-bottom: 12px;
+    font-size: 0.86rem;
+  }
+  .role-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 0.8rem;
+  }
+  .role-T { background: rgba(56, 139, 253, 0.18); color: #58a6ff; }
+  .role-H { background: rgba(63, 185, 80, 0.18); color: #3fb950; }
+  .role-D { background: rgba(248, 81, 73, 0.18); color: #f85149; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+    margin-top: 8px;
+  }
+  th, td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    color: var(--text-muted);
+    font-weight: 600;
+    background: var(--bg-elev);
+  }
+  tr:last-child td { border-bottom: none; }
+
+  .note-box {
+    padding: 10px 12px;
+    border-radius: 8px;
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    font-size: 0.86rem;
+    margin-top: 10px;
+  }
+  .note-box.warn {
+    border-left-color: var(--warn);
+    background: var(--warn-soft);
+  }
+  .note-box.safe {
+    border-left-color: var(--safe);
+    background: var(--safe-soft);
+  }
+
+  .roster-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin: 10px 0;
+  }
+  @media (max-width: 600px) {
+    .roster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .player-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 6px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.8rem;
+    transition: all 0.15s ease;
+  }
+  .player-btn:hover { border-color: var(--accent); }
+  .player-btn.selected {
+    border-color: var(--warn);
+    background: var(--warn-soft);
+    box-shadow: inset 0 0 0 1px var(--warn);
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .status-banner {
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    font-size: 0.88rem;
+    margin-bottom: 10px;
+  }
+  footer {
+    max-width: 1280px;
+    margin: 0 auto 32px;
+    padding: 0 20px;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="title-block">
+      <h1>TopReborn 指挥模式标点规则交互式图解</h1>
+      <p>对应实现文件：<code>TopReborn.Commander.cs</code> &amp; <code>TopReborn.Base.cs</code>（绝欧米茄 <code>TerritoryId: 1122</code>）</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn" id="themeToggle" type="button">切换浅色/深色主题</button>
+    </div>
+  </div>
+  <nav class="nav-bar" aria-label="阶段快速跳转">
+    <a class="nav-pill" href="#sec-overview">总览与图例</a>
+    <a class="nav-pill" href="#sec-clear-matrix">全局清标时间轴</a>
+    <a class="nav-pill" href="#sec-p1a">P1A 线塔</a>
+    <a class="nav-pill" href="#sec-p1b">P1B 全能之主</a>
+    <a class="nav-pill" href="#sec-p2a">P2A 索尼与44分摊</a>
+    <a class="nav-pill" href="#sec-p2c">P2C 转场</a>
+    <a class="nav-pill" href="#sec-p3b">P3B 小电视</a>
+    <a class="nav-pill" href="#sec-p4">P4 44分摊</a>
+    <a class="nav-pill" href="#sec-p5">P5 一运~四传</a>
+  </nav>
+</header>
+
+<main>
+  <!-- 1. 总览与图例 -->
+  <section class="card" id="sec-overview">
+    <div class="card-head">
+      <h2>1. 指挥模式配置与头标图例</h2>
+      <span class="phase-tag">UserSetting</span>
+    </div>
+    <p>开启 <code>CommanderMode</code>（启用指挥模式）后，脚本会在各机制判定瞬间为小队成员自动标点，并在机制判定结束或转阶段时及时清除标点；若同时开启 <code>CommanderLocalMark</code>，所有标点与清标仅在本地可见（测试用）。</p>
+
+    <div class="legend-grid">
+      <span class="mk mk-atk">攻1 (Attack1)</span>
+      <span class="mk mk-atk">攻2 (Attack2)</span>
+      <span class="mk mk-atk">攻3 (Attack3)</span>
+      <span class="mk mk-atk">攻4 (Attack4)</span>
+      <span class="mk mk-atk">攻5 (Attack5)</span>
+      <span class="mk mk-bind">锁1 (Bind1)</span>
+      <span class="mk mk-bind">锁2 (Bind2)</span>
+      <span class="mk mk-bind">锁3 (Bind3)</span>
+      <span class="mk mk-square">方块 (Square / 替代锁4)</span>
+      <span class="mk mk-stop">禁1 (Stop1)</span>
+      <span class="mk mk-stop">禁2 (Stop2)</span>
+    </div>
+
+    <div class="note-box">
+      <strong>设计说明：</strong>FFXIV 客户端内置锁链头标仅支持 <code>锁1</code> / <code>锁2</code> / <code>锁3</code>，无“锁4”。因此在 <strong>P1B 全能之主</strong>、<strong>P2A 索尼</strong> 与 <strong>P5B1 二运八方</strong> 中，第 4 个低优先级顺位统一使用 <code>方块 (Square)</code> 替代（与 <code>P5B1_二运_获取八方头标</code> 兼容）。
+    </div>
+  </section>
+
+  <!-- 2. 全局清标时间轴 -->
+  <section class="card" id="sec-clear-matrix">
+    <div class="card-head">
+      <h2>2. 全局自动清标时机总表</h2>
+      <span class="clear-tag">避免残余头标干扰后续战斗</span>
+    </div>
+    <p>每个机制除了在<strong>判定完毕</strong>时立即清标外，还为下一个阶段的开场读条配置了<strong>兜底清标</strong>；团灭/重置脚本时 <code>Init()</code> 也会调用 <code>CommanderMarkClear</code>。</p>
+    <table>
+      <thead>
+        <tr>
+          <th>机制</th>
+          <th>阶段值</th>
+          <th>标点触发条件</th>
+          <th>主要清标时机</th>
+          <th>兜底 / 下一阶段清标</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>P1A 线塔（4 轮）</strong></td>
+          <td><code>1.1</code></td>
+          <td><code>StatusAdd: 3004|3005|3006|3451</code>（第 1 轮）<br><code>ActionEffect: 31496|31497</code>（第 2~4 轮切换）</td>
+          <td>第 4 轮 <code>ActionEffect: 31496|31497</code> 判定完毕立即清标</td>
+          <td>P1B 或 P2 开场 <code>31552</code></td>
+        </tr>
+        <tr>
+          <td><strong>P1B 全能之主</strong></td>
+          <td><code>1.2</code></td>
+          <td><code>StatusAdd: 3004|3005|3006|3451</code></td>
+          <td>第 5 次扩散波动炮 <code>ActionEffect: 31504</code> 完毕清标</td>
+          <td>P2 防火墙读条 <code>StartCasting: 31552</code></td>
+        </tr>
+        <tr>
+          <td><strong>P2A 索尼</strong></td>
+          <td><code>2.1</code></td>
+          <td><code>TargetIcon: 01A0~01A3</code> 集齐 8 人 + 远近线判定</td>
+          <td>大眼睛激光 <code>ActionEffect: 31521</code> 后覆盖为 44 分摊（或直接清空）</td>
+          <td>P2A 结束 / P2B 开场</td>
+        </tr>
+        <tr>
+          <td><strong>P2A 44 分摊</strong></td>
+          <td><code>2.1/2.15</code></td>
+          <td><code>ActionEffect: 31521</code> + 2 个 <code>TargetIcon: 0064</code>（不换位则清标后不标）</td>
+          <td>男人分摊钢铁 <code>ActionEffect: 31526</code> 完毕清标</td>
+          <td>P2B 刀光剑舞 <code>StartCasting: 31544</code></td>
+        </tr>
+        <tr>
+          <td><strong>P2C 转场</strong></td>
+          <td><code>2.5</code></td>
+          <td><code>StatusAdd: 3426</code>（延迟 150ms 统计 3425/3426）</td>
+          <td>P3 本体可选中 <code>Targetable: DataId 15717</code> 清标</td>
+          <td>P3A 你好世界 <code>StartCasting: 31573</code></td>
+        </tr>
+        <tr>
+          <td><strong>P3B 小电视</strong></td>
+          <td><code>3.1</code></td>
+          <td><code>StatusAdd: 3452|3453</code>（延迟 150ms）</td>
+          <td>光头扫描 <code>ActionEffect: 31595|31596</code> 后延迟 <code>1000ms</code> 清标（对应进入“离子流出”阶段）</td>
+          <td>P4 转场 <code>ActionEffect: 31559</code></td>
+        </tr>
+        <tr>
+          <td><strong>P4 44 分摊（3 轮）</strong></td>
+          <td><code>4</code></td>
+          <td>每轮 <code>ActionEffect: 22393</code>（集齐 2 人；不换位则不标）</td>
+          <td>每轮分摊波动炮 <code>ActionEffect: 31615</code> 判定完毕清标</td>
+          <td>P5 开场 <code>ActionEffect: 31621</code></td>
+        </tr>
+        <tr>
+          <td><strong>P5A1 一运 + 一传</strong></td>
+          <td><code>5.1/5.15</code></td>
+          <td><code>Tether: 00C9</code>（延迟 200ms 标远线攻/锁1-2）</td>
+          <td>一传蟑螂左右刀 <code>ActionEffect: 31636|31637</code> 完毕清标</td>
+          <td>P5B1 二运 <code>StartCasting: 32788</code></td>
+        </tr>
+        <tr>
+          <td><strong>P5B1 二运八方</strong></td>
+          <td><code>5.2/5.21</code></td>
+          <td><code>TargetIcon: 01A0~01A3</code> 集齐 8 人</td>
+          <td>八方波动炮 <code>ActionEffect: 31603</code> 完毕立即清标</td>
+          <td>P5B2 二传标点前也会自动清标</td>
+        </tr>
+        <tr>
+          <td><strong>P5B2 二传</strong></td>
+          <td><code>5.25</code></td>
+          <td><code>StatusAdd: 3442|3443</code>（延迟 150ms）</td>
+          <td>二传狂暴/分摊 <code>ActionEffect: 31625|33040</code> 完毕清标</td>
+          <td>P5C1 三运 <code>StartCasting: 32789</code></td>
+        </tr>
+        <tr>
+          <td><strong>P5C2 三传</strong></td>
+          <td><code>5.35</code></td>
+          <td><code>StartCasting: 31638|31639</code></td>
+          <td>欧米茄半场刀 <code>ActionEffect: 31638|31639</code> 完毕清标</td>
+          <td>四传标点前也会自动清标</td>
+        </tr>
+        <tr>
+          <td><strong>P5C3 四传</strong></td>
+          <td><code>5.38</code></td>
+          <td><code>StartCasting: 32374</code></td>
+          <td>蟑螂技能 <code>ActionEffect: 32374</code> 完毕清标</td>
+          <td>P6 宇宙记忆 <code>StartCasting: 31649</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 3. P1A 线塔 -->
+  <section class="card" id="sec-p1a">
+    <div class="card-head">
+      <h2>3. P1A 循环程序（线塔 4 轮动态轮换）</h2>
+      <div>
+        <span class="phase-tag">阶段 1.1</span>
+        <span class="clear-tag">第 4 轮 31496/31497 后清标</span>
+      </div>
+    </div>
+    <div class="prio-bar">
+      <strong>同号优先级（升序，左高右低）：</strong>
+      <span class="role-chip role-H">H1 (1)</span> &gt;
+      <span class="role-chip role-T">MT (2)</span> &gt;
+      <span class="role-chip role-T">ST (3)</span> &gt;
+      <span class="role-chip role-D">D1 (4)</span> &gt;
+      <span class="role-chip role-D">D2 (5)</span> &gt;
+      <span class="role-chip role-D">D3 (6)</span> &gt;
+      <span class="role-chip role-D">D4 (7)</span> &gt;
+      <span class="role-chip role-H">H2 (8)</span>
+    </div>
+    <div class="grid-2">
+      <div class="arena-box">
+        <div class="controls" id="p1aRoundBtns">
+          <button class="btn active" data-round="1" type="button">第 1 轮</button>
+          <button class="btn" data-round="2" type="button">第 2 轮</button>
+          <button class="btn" data-round="3" type="button">第 3 轮</button>
+          <button class="btn" data-round="4" type="button">第 4 轮</button>
+          <button class="btn" data-round="5" type="button">结束清标</button>
+          <button class="btn ghost" id="p1aRandomBtn" type="button">随机麻将分组</button>
+        </div>
+        <svg id="p1aSvg" viewBox="0 0 360 360" aria-label="P1A线塔示意图"></svg>
+      </div>
+      <div>
+        <div class="status-banner" id="p1aBanner"></div>
+        <table>
+          <thead>
+            <tr><th>轮次</th><th>踩塔号数 (<code>3004~3451</code>)</th><th>攻1 / 攻2</th><th>接线号数</th><th>禁1 / 禁2</th></tr>
+          </thead>
+          <tbody id="p1aTableBody"></tbody>
+        </table>
+        <div class="note-box">
+          每轮 <code>31496</code>（线爆）/ <code>31497</code>（塔爆）判定后（配合 <code>suppress: 2000</code> 去重）自动清标并切换下一轮头标；第 4 轮判定结束后清空全部头标。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. P1B 全能之主 -->
+  <section class="card" id="sec-p1b">
+    <div class="card-head">
+      <h2>4. P1B 全能之主（分组起跑标点）</h2>
+      <div>
+        <span class="phase-tag">阶段 1.2</span>
+        <span class="clear-tag">第 5 次 31504 结束后清标</span>
+      </div>
+    </div>
+    <div class="prio-bar">
+      <strong>同号优先级：</strong>
+      <span class="role-chip role-H">H1 (1)</span> &gt;
+      <span class="role-chip role-T">MT (2)</span> &gt;
+      <span class="role-chip role-T">ST (3)</span> &gt;
+      <span class="role-chip role-D">D1 (4)</span> &gt;
+      <span class="role-chip role-D">D2 (5)</span> &gt;
+      <span class="role-chip role-D">D3 (6)</span> &gt;
+      <span class="role-chip role-D">D4 (7)</span> &gt;
+      <span class="role-chip role-H">H2 (8)</span>
+    </div>
+    <div class="grid-2">
+      <div class="arena-box">
+        <div class="controls">
+          <button class="btn" id="p1bRandomBtn" type="button">随机 1~4 号点名</button>
+          <button class="btn active" id="p1bCwBtn" type="button">顺时针跑</button>
+          <button class="btn" id="p1bCcwBtn" type="button">逆时针跑</button>
+        </div>
+        <div class="controls" id="p1bFlameBtns">
+          <span style="font-size:0.82rem;color:var(--text-muted);">第一轮烈焰方位：</span>
+          <button class="btn active" data-flame="2" type="button">12/6点</button>
+          <button class="btn" data-flame="1" type="button">1/7点</button>
+          <button class="btn" data-flame="0" type="button">2/8点</button>
+          <button class="btn" data-flame="11" type="button">3/9点</button>
+          <button class="btn" data-flame="10" type="button">4/10点</button>
+          <button class="btn" data-flame="9" type="button">5/11点</button>
+        </div>
+        <svg id="p1bSvg" viewBox="0 0 360 360" aria-label="P1B全能之主示意图"></svg>
+      </div>
+      <div>
+        <p>在阶段 <code>1.2</code> 收到 1~4 号麻将 Buff（<code>3004/3005/3006/3451</code>）后，按同号优先级拆为两组；场地按 <strong>12 个 30° 扇区</strong> 精确对半切分（<code>75° ↔ 255°</code> 连线，即 2:30 ↔ 8:30）：</p>
+        <ul>
+          <li><span class="mk mk-atk">攻1~攻4</span>：各号数<strong>高优先级</strong>（第 1 组），负责 <strong>9、10、11、12、1、2 点</strong>（共 6 个扇区，占地图精确一半）起跑。</li>
+          <li><span class="mk mk-bind">锁1~锁3</span> + <span class="mk mk-square">方块</span>：各号数<strong>低优先级</strong>（第 2 组），负责 <strong>3、4、5、6、7、8 点</strong>（共 6 个扇区，占地图精确一半）起跑。</li>
+        </ul>
+        <table>
+          <thead>
+            <tr><th>麻将号数</th><th>高优先级组（左/上）</th><th>标点</th><th>低优先级组（右/下）</th><th>标点</th></tr>
+          </thead>
+          <tbody id="p1bTableBody"></tbody>
+        </table>
+        <div class="note-box safe">
+          全能之主后半第 5 次扩散波动炮（<code>ActionEffect: 31504</code>）结束时自动删除全部头标；若输出极高在读条前转 P2，则由 <code>StartCasting: 31552</code> 兜底清除。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. P2A 协作程序 -->
+  <section class="card" id="sec-p2a">
+    <div class="card-head">
+      <h2>5. P2A 协作程序（索尼站位 + 后半 44 分摊换位）</h2>
+      <div>
+        <span class="phase-tag">阶段 2.1 → 2.15</span>
+        <span class="clear-tag">31526 结束后清标</span>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="arena-box">
+        <div class="controls">
+          <button class="btn active" id="p2aMidBtn" type="button">近线 (3427)</button>
+          <button class="btn" id="p2aFarBtn" type="button">远线 (3428)</button>
+          <button class="btn ghost" id="p2aRandomBtn" type="button">随机索尼与分摊</button>
+        </div>
+        <div class="controls" id="p2aEyeBtns">
+          <span style="font-size:0.82rem;color:var(--text-muted);">大眼睛方位（=上方）：</span>
+          <button class="btn active" data-eye="0" type="button">A (北)</button>
+          <button class="btn" data-eye="1" type="button">1 (东北)</button>
+          <button class="btn" data-eye="2" type="button">B (东)</button>
+          <button class="btn" data-eye="3" type="button">2 (东南)</button>
+          <button class="btn" data-eye="4" type="button">C (南)</button>
+          <button class="btn" data-eye="5" type="button">3 (西南)</button>
+          <button class="btn" data-eye="6" type="button">D (西)</button>
+          <button class="btn" data-eye="7" type="button">4 (西北)</button>
+        </div>
+        <svg id="p2aSvg" viewBox="0 0 380 380" aria-label="P2A协作程序示意图"></svg>
+      </div>
+      <div>
+        <h3 style="margin-top:0;">前半：索尼头标（上1下4，上=大眼睛方位）</h3>
+        <p style="font-size:0.88rem;">索尼顺序为 <strong>圆 → 叉 → 三角 → 方块</strong>，同图形按 <code>H1&lt;MT&lt;ST&lt;D1&lt;D2&lt;D3&lt;D4&lt;H2</code> 分为左组（高）与右组（低）：</p>
+        <ul>
+          <li>左组站位始终为从上到下（圆→叉→角→方），标为 <span class="mk mk-atk">攻1</span> <span class="mk mk-atk">攻2</span> <span class="mk mk-atk">攻3</span> <span class="mk mk-atk">攻4</span>。</li>
+          <li>右组在<strong>近线</strong>时从上到下为圆→叉→角→方；在<strong>远线</strong>时反转为方→角→叉→圆。为保持<strong>不论远近线均上1下4</strong>，远线时将标点顺序也同步对齐为上方标 <span class="mk mk-bind">锁1</span>，往下依次 <span class="mk mk-bind">锁2</span> <span class="mk mk-bind">锁3</span> <span class="mk mk-square">方块</span>。</li>
+        </ul>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
+
+        <h3>后半：44 分摊换位模拟器（点击选择 2 名分摊点名 <code>0064</code>）</h3>
+        <div class="controls">
+          <button class="btn" id="p2aPresetSplit" type="button">预设：左右各1（不标）</button>
+          <button class="btn" id="p2aPresetBothLeft" type="button">预设：双左（需换位）</button>
+          <button class="btn" id="p2aPresetBothRight" type="button">预设：双右（需换位）</button>
+        </div>
+        <div class="roster-grid" id="p2aRoster"></div>
+        <div class="status-banner" id="p2aSwapBanner"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. P2C 转场 -->
+  <section class="card" id="sec-p2c">
+    <div class="card-head">
+      <h2>6. P2C 转场（协同程序分散/分摊/闲人）</h2>
+      <div>
+        <span class="phase-tag">阶段 2.5</span>
+        <span class="clear-tag">P3 本体可选中 (DataId:15717) 时清标</span>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="arena-box">
+        <div class="controls">
+          <button class="btn" id="p2cRandomBtn" type="button">随机点名分配</button>
+        </div>
+        <svg id="p2cSvg" viewBox="0 0 340 340" aria-label="P2C转场示意图"></svg>
+      </div>
+      <div>
+        <p>监听 <code>StatusID: 3426</code> 后延迟 <code>150ms</code> 按小队列表顺序分配：</p>
+        <table>
+          <thead><tr><th>Buff 状态</th><th>人数</th><th>头标</th><th>分配结果</th></tr></thead>
+          <tbody id="p2cTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. P3B 小电视 -->
+  <section class="card" id="sec-p3b">
+    <div class="card-head">
+      <h2>7. P3B 小电视（Oversampled Wave Cannon）</h2>
+      <div>
+        <span class="phase-tag">阶段 3.1</span>
+        <span class="clear-tag">31595/31596 判定后 1s（进入离子流出阶段）清标</span>
+      </div>
+    </div>
+    <div class="prio-bar">
+      <strong>HTDH 优先级（与 <code>P3B_小电视_分P</code> 一致）：</strong>
+      <span class="role-chip role-H">H1</span> &gt;
+      <span class="role-chip role-T">MT</span> &gt;
+      <span class="role-chip role-T">ST</span> &gt;
+      <span class="role-chip role-D">D1</span> &gt;
+      <span class="role-chip role-D">D2</span> &gt;
+      <span class="role-chip role-D">D3</span> &gt;
+      <span class="role-chip role-D">D4</span> &gt;
+      <span class="role-chip role-H">H2</span>
+    </div>
+    <div class="grid-2">
+      <div class="arena-box">
+        <div class="controls">
+          <button class="btn active" id="p3bRightBtn" type="button">光头打右 (31595)</button>
+          <button class="btn" id="p3bLeftBtn" type="button">光头打左 (31596)</button>
+          <button class="btn ghost" id="p3bRandomBtn" type="button">随机 3 名小电视</button>
+        </div>
+        <svg id="p3bSvg" viewBox="0 0 360 360" aria-label="P3B小电视示意图"></svg>
+      </div>
+      <div>
+        <ul>
+          <li>无小电视 5 人按优先级标为 <span class="mk mk-atk">攻1</span> ~ <span class="mk mk-atk">攻5</span>，小电视 3 人（<code>3452</code>/<code>3453</code>）标为 <span class="mk mk-bind">锁1</span> ~ <span class="mk mk-bind">锁3</span>。</li>
+          <li><strong>实际站位（与 <code>TopReborn.P3.cs</code> <code>staticPos</code> 一致）：</strong>打右（<code>31595</code>）时 <strong>安全左半场 6 人</strong>（攻1/4/5 + 锁1/2/3）、<strong>危险右半场 2 人</strong>（攻2/3 吃光头扫右）；打左（<code>31596</code>）时仅攻1/4/5 与锁1 水平镜像，变成 <strong>安全右半场 6 人</strong>、<strong>危险左半场 2 人</strong>（锁2/3）。</li>
+        </ul>
+        <table>
+          <thead><tr><th>分类</th><th>标点</th><th>当前成员</th></tr></thead>
+          <tbody id="p3bTableBody"></tbody>
+        </table>
+        <div class="note-box safe">
+          光头扫描 <code>ActionEffect: 31595|31596</code> 判定结束后延迟 <code>1000ms</code> 清标（对应进入“离子流出”读条阶段，同时避免 P3 被提前打死时漏清标）；转入 P4（<code>31559</code>）时也会兜底清标。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. P4 44分摊 -->
+  <section class="card" id="sec-p4">
+    <div class="card-head">
+      <h2>8. P4 蓝屏 44 分摊（共 3 轮，仅换位时标攻1/锁1）</h2>
+      <div>
+        <span class="phase-tag">阶段 4</span>
+        <span class="clear-tag">每轮 31615 判定完毕立即清标</span>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="arena-box">
+        <div class="controls">
+          <button class="btn" id="p4PresetSplit" type="button">预设：左右各1（不标）</button>
+          <button class="btn" id="p4PresetBothLeft" type="button">预设：双左（需换位）</button>
+          <button class="btn" id="p4PresetBothRight" type="button">预设：双右（需换位）</button>
+        </div>
+        <svg id="p4Svg" viewBox="0 0 360 360" aria-label="P4 44分摊示意图"></svg>
+      </div>
+      <div>
+        <p style="font-size:0.88rem;">八方分组与基础优先值 <code>[1, 8, 3, 6, 4, 5, 2, 7]</code>（与 <code>P4_蓝屏_每轮波动炮初始化</code> 完全一致）：<br>
+          左组（1~4，北→南）：<strong>MT(1) &lt; D3(2) &lt; H1(3) &lt; D1(4)</strong>；右组（5~8，南→北）：<strong>D2(5) &lt; H2(6) &lt; D4(7) &lt; ST(8)</strong>。</p>
+        <p style="font-size:0.88rem;">点击下方任意 <strong>2 名玩家</strong>模拟分摊目标（<code>ActionEffect: 22393</code>）：</p>
+        <div class="roster-grid" id="p4Roster"></div>
+        <div class="status-banner" id="p4SwapBanner"></div>
+        <div class="note-box">
+          <strong>规则：</strong>左右各 1 个分摊时<strong>无需换位、不标任何头标</strong>；若 2 个分摊同侧，则将最终换到左边的玩家标 <span class="mk mk-atk">攻1</span>，换到右边的玩家标 <span class="mk mk-bind">锁1</span>。每轮分摊波动炮 <code>ActionEffect: 31615</code> 判定完毕后自动清标。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. P5 一运~四传 -->
+  <section class="card" id="sec-p5">
+    <div class="card-head">
+      <h2>9. P5 动态阶段（一运 / 一传 / 二运 / 二传 / 三传 / 四传 · 均以相对北为北）</h2>
+      <div>
+        <span class="phase-tag">阶段 5.1 ~ 5.39</span>
+        <span class="clear-tag">各子机制结束即清标</span>
+      </div>
+    </div>
+    <div class="tabs" id="p5Tabs">
+      <button class="btn active" data-p5="p5a1" type="button">P5A1 一运</button>
+      <button class="btn" data-p5="p5a2" type="button">P5A2 一传</button>
+      <button class="btn" data-p5="p5b1" type="button">P5B1 二运八方</button>
+      <button class="btn" data-p5="p5b2" type="button">P5B2 二传</button>
+      <button class="btn" data-p5="p5c2" type="button">P5C2 三传</button>
+      <button class="btn" data-p5="p5c3" type="button">P5C3 四传</button>
+    </div>
+    <div class="grid-2">
+      <div class="arena-box">
+        <div class="controls" id="p5SubControls"></div>
+        <svg id="p5Svg" viewBox="0 0 360 360" aria-label="P5阶段标点示意图"></svg>
+      </div>
+      <div id="p5DetailBox"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  TopReborn 指挥模式规则参考页 · 纯静态本地单页（无外部网络依赖）· 逻辑与 <code>TopReborn.Commander.cs</code> 保持同步。
+</footer>
+
+<script>
+(() => {
+  const ROLES = [
+    { idx: 0, name: "MT", cls: "role-T" },
+    { idx: 1, name: "ST", cls: "role-T" },
+    { idx: 2, name: "H1", cls: "role-H" },
+    { idx: 3, name: "H2", cls: "role-H" },
+    { idx: 4, name: "D1", cls: "role-D" },
+    { idx: 5, name: "D2", cls: "role-D" },
+    { idx: 6, name: "D3", cls: "role-D" },
+    { idx: 7, name: "D4", cls: "role-D" }
+  ];
+  const P12_ORDER = [2, 0, 1, 4, 5, 6, 7, 3]; // H1<MT<ST<D1<D2<D3<D4<H2
+  const P3B_ORDER = [2, 0, 1, 4, 5, 6, 7, 3]; // H1<MT<ST<D1<D2<D3<D4<H2
+  const P4_BASE = [1, 8, 3, 6, 4, 5, 2, 7];   // MT(1),ST(8),H1(3),H2(6),D1(4),D2(5),D3(2),D4(7)
+
+  function shuffled(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function markBadge(label) {
+    if (!label) return `<span class="mk mk-none">无标</span>`;
+    if (label.startsWith("攻")) return `<span class="mk mk-atk">${label}</span>`;
+    if (label.startsWith("锁")) return `<span class="mk mk-bind">${label}</span>`;
+    if (label.startsWith("禁")) return `<span class="mk mk-stop">${label}</span>`;
+    if (label === "方块") return `<span class="mk mk-square">方块</span>`;
+    return `<span class="mk mk-none">${label}</span>`;
+  }
+
+  function roleBadge(idx) {
+    const r = ROLES[idx];
+    return `<span class="role-chip ${r.cls}">${r.name}</span>`;
+  }
+
+  function markColor(label) {
+    if (!label) return "#6e7681";
+    if (label.startsWith("攻")) return "#e85d4a";
+    if (label.startsWith("锁")) return "#58a6ff";
+    if (label.startsWith("禁")) return "#f0883e";
+    if (label === "方块") return "#b392f0";
+    return "#6e7681";
+  }
+
+  function roleColor(idx) {
+    if (idx <= 1) return "#388bfd";
+    if (idx <= 3) return "#3fb950";
+    return "#f85149";
+  }
+
+  function worldToSvg(x, z, cx, cy, r) {
+    return [cx + ((x - 100) / 20) * r, cy + ((z - 100) / 20) * r];
+  }
+
+  function rot180(x, z) {
+    return [200 - x, 200 - z];
+  }
+
+  function svgRelativeArenaBase(cx, cy, r, northLabel, southLabel = "") {
+    const northPill = northLabel ? `
+      <rect x="${cx - 88}" y="${cy - r - 24}" width="176" height="18" rx="5" fill="rgba(88,166,255,0.22)" stroke="#58a6ff" stroke-width="1"/>
+      <text x="${cx}" y="${cy - r - 11.5}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#58a6ff">${northLabel}</text>
+    ` : "";
+    const southPill = southLabel ? `
+      <rect x="${cx - 88}" y="${cy + r + 6}" width="176" height="18" rx="5" fill="rgba(63,185,80,0.18)" stroke="#3fb950" stroke-width="1"/>
+      <text x="${cx}" y="${cy + r + 18.5}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#3fb950">${southLabel}</text>
+    ` : "";
+    return `
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(88,166,255,0.05)" stroke="#30363d" stroke-width="2"/>
+      <line x1="${cx - r}" y1="${cy}" x2="${cx + r}" y2="${cy}" stroke="#30363d" stroke-dasharray="4 4"/>
+      <line x1="${cx}" y1="${cy - r}" x2="${cx}" y2="${cy + r}" stroke="#30363d" stroke-dasharray="4 4"/>
+      <circle cx="${cx}" cy="${cy}" r="14" fill="rgba(248,81,73,0.16)" stroke="#f85149" stroke-width="1.5"/>
+      <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="10" fill="#f85149" font-weight="700">BOSS</text>
+      <text x="${cx}" y="${cy - r + 13}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8b949e">相对北</text>
+      <text x="${cx + r - 18}" y="${cy + 3.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8b949e">相对东</text>
+      <text x="${cx}" y="${cy + r - 6}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8b949e">相对南</text>
+      <text x="${cx - r + 18}" y="${cy + 3.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8b949e">相对西</text>
+      ${northPill}
+      ${southPill}
+    `;
+  }
+
+  function svgArenaBase(cx, cy, r, labels = true) {
+    let waymarks = "";
+    if (labels) {
+      const w = [
+        ["A", 0, "#f85149"], ["1", 45, "#f0883e"], ["B", 90, "#d29922"], ["2", 135, "#58a6ff"],
+        ["C", 180, "#58a6ff"], ["3", 225, "#b392f0"], ["D", 270, "#b392f0"], ["4", 315, "#3fb950"]
+      ];
+      waymarks = w.map(([txt, deg, col]) => {
+        const rad = (deg - 90) * Math.PI / 180;
+        const x = cx + Math.cos(rad) * (r + 14);
+        const y = cy + Math.sin(rad) * (r + 14);
+        return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="${col}">${txt}</text>`;
+      }).join("");
+    }
+    return `
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(88,166,255,0.05)" stroke="#30363d" stroke-width="2"/>
+      <line x1="${cx - r}" y1="${cy}" x2="${cx + r}" y2="${cy}" stroke="#30363d" stroke-dasharray="4 4"/>
+      <line x1="${cx}" y1="${cy - r}" x2="${cx}" y2="${cy + r}" stroke="#30363d" stroke-dasharray="4 4"/>
+      <circle cx="${cx}" cy="${cy}" r="14" fill="rgba(248,81,73,0.16)" stroke="#f85149" stroke-width="1.5"/>
+      <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="10" fill="#f85149" font-weight="700">BOSS</text>
+      ${waymarks}
+    `;
+  }
+
+  function svgPlayerToken(x, y, idx, mark, sub = "") {
+    const r = ROLES[idx];
+    const mc = markColor(mark);
+    const rc = roleColor(idx);
+    const markPill = mark ? `
+      <rect x="${x - 20}" y="${y - 31}" width="40" height="16" rx="4" fill="${mc}"/>
+      <text x="${x}" y="${y - 19}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffffff">${mark}</text>
+    ` : "";
+    const subTxt = sub ? `<text x="${x}" y="${y + 24}" text-anchor="middle" font-size="9.5" fill="#8b949e">${sub}</text>` : "";
+    return `
+      <g>
+        ${markPill}
+        <circle cx="${x}" cy="${y}" r="13" fill="#161b22" stroke="${rc}" stroke-width="2.5"/>
+        <text x="${x}" y="${y + 4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#e6edf3">${r.name}</text>
+        ${subTxt}
+      </g>
+    `;
+  }
+
+  // 主题切换
+  document.getElementById("themeToggle").addEventListener("click", () => {
+    const html = document.documentElement;
+    html.setAttribute("data-theme", html.getAttribute("data-theme") === "dark" ? "light" : "dark");
+  });
+
+  // ================= P1A 线塔 =================
+  let p1aPairs = [];
+  let p1aRound = 1;
+  function randomizeP1ABuffs() {
+    const pool = shuffled([0, 1, 2, 3, 4, 5, 6, 7]);
+    const groups = [[], [], [], []];
+    pool.forEach((p, i) => groups[Math.floor(i / 2)].push(p));
+    p1aPairs = groups.map(g => {
+      g.sort((a, b) => P12_ORDER.indexOf(a) - P12_ORDER.indexOf(b));
+      return [g[0], g[1]];
+    });
+  }
+  function renderP1A() {
+    const svg = document.getElementById("p1aSvg");
+    const banner = document.getElementById("p1aBanner");
+    const tbody = document.getElementById("p1aTableBody");
+    const cx = 180, cy = 180, r = 135;
+
+    let rows = "";
+    for (let rd = 1; rd <= 4; rd++) {
+      const tIdx = rd - 1;
+      const lIdx = (rd + 1) % 4;
+      const activeStyle = rd === p1aRound ? ` style="background:var(--accent-soft);"` : "";
+      rows += `<tr${activeStyle}>
+        <td><strong>R${rd}</strong></td>
+        <td>${tIdx + 1} 号</td>
+        <td>${markBadge("攻1")} ${roleBadge(p1aPairs[tIdx][0])} / ${markBadge("攻2")} ${roleBadge(p1aPairs[tIdx][1])}</td>
+        <td>${lIdx + 1} 号</td>
+        <td>${markBadge("禁1")} ${roleBadge(p1aPairs[lIdx][0])} / ${markBadge("禁2")} ${roleBadge(p1aPairs[lIdx][1])}</td>
+      </tr>`;
+    }
+    tbody.innerHTML = rows;
+
+    if (p1aRound > 4) {
+      banner.innerHTML = `<strong>第 4 轮判定完毕：</strong>触发 <code>CommanderMarkClear(sa)</code>，清除所有头标，随后进入 P1B 全能之主。`;
+      svg.innerHTML = svgArenaBase(cx, cy, r) +
+        `<text x="${cx}" y="${cy + 46}" text-anchor="middle" font-size="13" font-weight="700" fill="#3fb950">P1A 结束 · 已自动清标</text>`;
+      return;
+    }
+
+    const tIdx = p1aRound - 1;
+    const lIdx = (p1aRound + 1) % 4;
+    const [tHigh, tLow] = p1aPairs[tIdx];
+    const [lHigh, lLow] = p1aPairs[lIdx];
+    banner.innerHTML = `<strong>当前第 ${p1aRound} 轮：</strong>踩塔为 <strong>${tIdx + 1} 号</strong>（攻1=${roleBadge(tHigh)}，攻2=${roleBadge(tLow)}）；接线为 <strong>${lIdx + 1} 号</strong>（禁1=${roleBadge(lHigh)}，禁2=${roleBadge(lLow)}）。`;
+
+    let extra = `
+      <circle cx="${cx}" cy="${cy - 88}" r="18" fill="rgba(63,185,80,0.16)" stroke="#3fb950" stroke-width="2"/>
+      <text x="${cx}" y="${cy - 110}" text-anchor="middle" font-size="10" fill="#3fb950">高优塔</text>
+      <circle cx="${cx}" cy="${cy + 88}" r="18" fill="rgba(63,185,80,0.16)" stroke="#3fb950" stroke-width="2"/>
+      <text x="${cx}" y="${cy + 116}" text-anchor="middle" font-size="10" fill="#3fb950">低优塔</text>
+      <line x1="${cx}" y1="${cy}" x2="${cx - 98}" y2="${cy - 30}" stroke="#f0883e" stroke-width="2" stroke-dasharray="5 3"/>
+      <line x1="${cx}" y1="${cy}" x2="${cx + 98}" y2="${cy + 30}" stroke="#f0883e" stroke-width="2" stroke-dasharray="5 3"/>
+    `;
+    extra += svgPlayerToken(cx, cy - 88, tHigh, "攻1", `${tIdx + 1}号高`);
+    extra += svgPlayerToken(cx, cy + 88, tLow, "攻2", `${tIdx + 1}号低`);
+    extra += svgPlayerToken(cx - 98, cy - 30, lHigh, "禁1", `${lIdx + 1}号高`);
+    extra += svgPlayerToken(cx + 98, cy + 30, lLow, "禁2", `${lIdx + 1}号低`);
+
+    const used = new Set([tHigh, tLow, lHigh, lLow]);
+    const idle = [0,1,2,3,4,5,6,7].filter(i => !used.has(i));
+    const idlePts = [[cx - 90, cy + 75], [cx - 50, cy + 95], [cx + 50, cy - 95], [cx + 90, cy - 75]];
+    idle.forEach((p, i) => {
+      extra += svgPlayerToken(idlePts[i][0], idlePts[i][1], p, "", "闲人");
+    });
+
+    svg.innerHTML = svgArenaBase(cx, cy, r) + extra;
+  }
+  document.getElementById("p1aRoundBtns").addEventListener("click", e => {
+    const btn = e.target.closest("[data-round]");
+    if (!btn) return;
+    p1aRound = Number(btn.dataset.round);
+    document.querySelectorAll("#p1aRoundBtns [data-round]").forEach(b => b.classList.toggle("active", b === btn));
+    renderP1A();
+  });
+  document.getElementById("p1aRandomBtn").addEventListener("click", () => {
+    randomizeP1ABuffs();
+    renderP1A();
+  });
+  randomizeP1ABuffs();
+  renderP1A();
+
+  // ================= P1B 全能之主 =================
+  let p1bPairs = [];
+  let p1bFlameAxis = 2; // 默认 12/6 点 (region 2 & 8)
+  let p1bCw = true;
+  function randomizeP1B() {
+    const pool = shuffled([0, 1, 2, 3, 4, 5, 6, 7]);
+    const groups = [[], [], [], []];
+    pool.forEach((p, i) => groups[Math.floor(i / 2)].push(p));
+    p1bPairs = groups.map(g => {
+      g.sort((a, b) => P12_ORDER.indexOf(a) - P12_ORDER.indexOf(b));
+      return [g[0], g[1]];
+    });
+  }
+  function p1bClockDeg(region) {
+    // TopReborn.P1.cs:353 -> region 0=2点(60°), 1=1点(30°), 2=12点(0°), ..., 5=9点(270°), 6=8点(240°), ..., 11=3点(90°)
+    return ((2 - region) * 30 + 360) % 360;
+  }
+  function p1bPt(cx, cy, clockDeg, dist) {
+    const rad = clockDeg * Math.PI / 180;
+    return [cx + Math.sin(rad) * dist, cy - Math.cos(rad) * dist];
+  }
+  function p1bWedge(cx, cy, r, centerDeg, spanDeg, fill, stroke = "none") {
+    const a1 = (centerDeg - spanDeg / 2) * Math.PI / 180;
+    const a2 = (centerDeg + spanDeg / 2) * Math.PI / 180;
+    const x1 = cx + Math.sin(a1) * r, y1 = cy - Math.cos(a1) * r;
+    const x2 = cx + Math.sin(a2) * r, y2 = cy - Math.cos(a2) * r;
+    const large = spanDeg > 180 ? 1 : 0;
+    return `<path d="M ${cx} ${cy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>`;
+  }
+  function renderP1B() {
+    const cx = 180, cy = 180, r = 135;
+    const highMarks = ["攻1", "攻2", "攻3", "攻4"];
+    const lowMarks = ["锁1", "锁2", "锁3", "方块"];
+    document.getElementById("p1bCwBtn").classList.toggle("active", p1bCw);
+    document.getElementById("p1bCcwBtn").classList.toggle("active", !p1bCw);
+    document.querySelectorAll("#p1bFlameBtns [data-flame]").forEach(b => b.classList.toggle("active", Number(b.dataset.flame) === p1bFlameAxis));
+
+    document.getElementById("p1bTableBody").innerHTML = p1bPairs.map((pair, i) => `
+      <tr>
+        <td><strong>${i + 1} 号</strong></td>
+        <td>${roleBadge(pair[0])}</td>
+        <td>${markBadge(highMarks[i])}</td>
+        <td>${roleBadge(pair[1])}</td>
+        <td>${markBadge(lowMarks[i])}</td>
+      </tr>
+    `).join("");
+
+    // 180°/180° 对半划分：高优先级=345°(绕过0°)到75° 即 255°..75° (9/10/11/12/1/2点)；低优先级=75°..255° (3/4/5/6/7/8点)
+    let extra = p1bWedge(cx, cy, r, 345, 180, "rgba(232,93,74,0.12)");
+    extra += p1bWedge(cx, cy, r, 165, 180, "rgba(88,166,255,0.11)");
+
+    // 12 个 30° 扇区分割线与点钟标号
+    for (let reg = 0; reg < 12; reg++) {
+      const cDeg = p1bClockDeg(reg);
+      const bDeg = cDeg - 15;
+      const [bx, by] = p1bPt(cx, cy, bDeg, r);
+      const isSplit = reg === 0 || reg === 6; // 75°(reg=1边界) 与 255°(reg=6边界)
+      extra += `<line x1="${cx}" y1="${cy}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="rgba(139,148,158,0.22)" stroke-width="1"/>`;
+      const clockNum = cDeg === 0 ? 12 : Math.round(cDeg / 30);
+      const [tx, ty] = p1bPt(cx, cy, cDeg, r - 12);
+      extra += `<text x="${tx.toFixed(1)}" y="${(ty + 3.5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="${reg < 6 ? "#e85d4a" : "#58a6ff"}">${clockNum}</text>`;
+      if (isSplit) continue;
+    }
+    const [s1x, s1y] = p1bPt(cx, cy, 75, r);
+    const [s2x, s2y] = p1bPt(cx, cy, 255, r);
+    extra += `<line x1="${s1x.toFixed(1)}" y1="${s1y.toFixed(1)}" x2="${s2x.toFixed(1)}" y2="${s2y.toFixed(1)}" stroke="#d29922" stroke-width="2" stroke-dasharray="5 4"/>`;
+
+    // 第一轮双侧 30° 烈焰危险扇区
+    const f1Deg = p1bClockDeg(p1bFlameAxis);
+    const f2Deg = p1bClockDeg((p1bFlameAxis + 6) % 12);
+    extra += p1bWedge(cx, cy, r, f1Deg, 30, "rgba(248,81,73,0.26)", "rgba(248,81,73,0.5)");
+    extra += p1bWedge(cx, cy, r, f2Deg, 30, "rgba(248,81,73,0.26)", "rgba(248,81,73,0.5)");
+
+    // 起跑线：startRegion = (flame + 3) % 12，高优先级选 < 6，低优先级选 >= 6
+    let highReg = (p1bFlameAxis + 3) % 12;
+    if (highReg >= 6) highReg = (highReg + 6) % 12;
+    const lowReg = (highReg + 6) % 12;
+    const highDeg = p1bClockDeg(highReg);
+    const lowDeg = p1bClockDeg(lowReg);
+    const [hx, hy] = p1bPt(cx, cy, highDeg, r - 6);
+    const [lx, ly] = p1bPt(cx, cy, lowDeg, r - 6);
+    extra += `<line x1="${cx}" y1="${cy}" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#3fb950" stroke-width="2.5"/>`;
+    extra += `<line x1="${cx}" y1="${cy}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="#3fb950" stroke-width="2.5"/>`;
+
+    // 顺/逆时针跑动方向指针
+    const dirDelta = p1bCw ? 90 : -90;
+    [highDeg, lowDeg].forEach(baseDeg => {
+      const [ax, ay] = p1bPt(cx, cy, baseDeg, r * 0.56);
+      const rad = (baseDeg + dirDelta) * Math.PI / 180;
+      const dx = Math.sin(rad) * 20, dy = -Math.cos(rad) * 20;
+      extra += `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${(ax + dx).toFixed(1)}" y2="${(ay + dy).toFixed(1)}" stroke="#3fb950" stroke-width="2.5"/>`;
+      extra += `<circle cx="${(ax + dx).toFixed(1)}" cy="${(ay + dy).toFixed(1)}" r="3.5" fill="#3fb950"/>`;
+    });
+
+    const highClock = highDeg === 0 ? 12 : Math.round(highDeg / 30);
+    const lowClock = lowDeg === 0 ? 12 : Math.round(lowDeg / 30);
+    extra += `<text x="${cx - 46}" y="${cy - r - 6}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#e85d4a">高优半场(9~2点) · 起跑${highClock}点</text>`;
+    extra += `<text x="${cx + 46}" y="${cy + r + 15}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#58a6ff">低优半场(3~8点) · 起跑${lowClock}点</text>`;
+
+    for (let i = 0; i < 4; i++) {
+      const dist = 36 + i * 25;
+      const [pxH, pyH] = p1bPt(cx, cy, highDeg, dist);
+      const [pxL, pyL] = p1bPt(cx, cy, lowDeg, dist);
+      extra += svgPlayerToken(pxH, pyH, p1bPairs[i][0], highMarks[i]);
+      extra += svgPlayerToken(pxL, pyL, p1bPairs[i][1], lowMarks[i]);
+    }
+    document.getElementById("p1bSvg").innerHTML = svgArenaBase(cx, cy, r, false) + extra;
+  }
+  document.getElementById("p1bRandomBtn").addEventListener("click", () => { randomizeP1B(); renderP1B(); });
+  document.getElementById("p1bCwBtn").addEventListener("click", () => { p1bCw = true; renderP1B(); });
+  document.getElementById("p1bCcwBtn").addEventListener("click", () => { p1bCw = false; renderP1B(); });
+  document.getElementById("p1bFlameBtns").addEventListener("click", e => {
+    const btn = e.target.closest("[data-flame]");
+    if (!btn) return;
+    p1bFlameAxis = Number(btn.dataset.flame);
+    renderP1B();
+  });
+  randomizeP1B();
+  renderP1B();
+
+  // ================= P2A 协作程序 =================
+  const SONY_META = [
+    { name: "圆", color: "#58a6ff" },
+    { name: "叉", color: "#58a6ff" },
+    { name: "角", color: "#3fb950" },
+    { name: "方", color: "#b392f0" }
+  ];
+  let p2aIsRemote = false;
+  let p2aEye = 0;
+  let p2aSonyPairs = [];
+  let p2aStackTargets = [];
+
+  function randomizeP2A() {
+    const pool = shuffled([0, 1, 2, 3, 4, 5, 6, 7]);
+    p2aSonyPairs = [0, 1, 2, 3].map(i => {
+      const g = [pool[i * 2], pool[i * 2 + 1]];
+      g.sort((a, b) => P12_ORDER.indexOf(a) - P12_ORDER.indexOf(b));
+      return g;
+    });
+    const stacks = shuffled([0, 1, 2, 3, 4, 5, 6, 7]).slice(0, 2);
+    p2aStackTargets = stacks;
+  }
+
+  function getP2AOrders() {
+    const leftOrder = p2aSonyPairs.map(p => p[0]); // [圆高, 叉高, 角高, 方高]
+    const rightRaw = p2aSonyPairs.map(p => p[1]);  // [圆低, 叉低, 角低, 方低]
+    const rightOrder = p2aIsRemote ? [rightRaw[3], rightRaw[2], rightRaw[1], rightRaw[0]] : rightRaw.slice();
+    return { leftOrder, rightOrder };
+  }
+
+  function computeP2ASwap(leftOrder, rightOrder) {
+    const [s0, s1] = p2aStackTargets;
+    const l0 = leftOrder.indexOf(s0), l1 = leftOrder.indexOf(s1);
+    const r0 = rightOrder.indexOf(s0), r1 = rightOrder.indexOf(s1);
+    if (l0 >= 0 && l1 >= 0) {
+      const swapSlot = Math.max(l0, l1);
+      const swapToRight = leftOrder[swapSlot];
+      const partnerSlot = p2aIsRemote ? (3 - swapSlot) : swapSlot;
+      const swapToLeft = rightOrder[partnerSlot];
+      return { needSwap: true, reason: "2 个分摊点名同在左组（高优先级侧）", swapToLeft, swapToRight };
+    }
+    if (r0 >= 0 && r1 >= 0) {
+      const swapSlot = Math.max(r0, r1);
+      const swapToLeft = rightOrder[swapSlot];
+      const partnerSlot = p2aIsRemote ? (3 - swapSlot) : swapSlot;
+      const swapToRight = leftOrder[partnerSlot];
+      return { needSwap: true, reason: "2 个分摊点名同在右组（低优先级侧）", swapToLeft, swapToRight };
+    }
+    return { needSwap: false, reason: "分摊点名左右各 1 人，无需换位（清标后保持无标）", swapToLeft: -1, swapToRight: -1 };
+  }
+
+  function renderP2A() {
+    const { leftOrder, rightOrder } = getP2AOrders();
+    const swap = computeP2ASwap(leftOrder, rightOrder);
+    const leftMarks = ["攻1", "攻2", "攻3", "攻4"];
+    const rightMarks = ["锁1", "锁2", "锁3", "方块"];
+
+    document.getElementById("p2aMidBtn").classList.toggle("active", !p2aIsRemote);
+    document.getElementById("p2aFarBtn").classList.toggle("active", p2aIsRemote);
+    document.querySelectorAll("#p2aEyeBtns [data-eye]").forEach(b => b.classList.toggle("active", Number(b.dataset.eye) === p2aEye));
+
+    // Roster buttons
+    const rosterEl = document.getElementById("p2aRoster");
+    const allInOrder = [...leftOrder.map((idx, i) => ({ idx, side: "左", slot: i + 1, sonyMark: leftMarks[i] })),
+                        ...rightOrder.map((idx, i) => ({ idx, side: "右", slot: i + 1, sonyMark: rightMarks[i] }))];
+    rosterEl.innerHTML = allInOrder.map(item => {
+      const isStack = p2aStackTargets.includes(item.idx);
+      let afterMark = "";
+      if (swap.needSwap) {
+        if (item.idx === swap.swapToLeft) afterMark = "攻1";
+        else if (item.idx === swap.swapToRight) afterMark = "锁1";
+      }
+      return `<button type="button" class="player-btn ${isStack ? "selected" : ""}" data-p2a-idx="${item.idx}">
+        <div>${roleBadge(item.idx)} ${isStack ? "<strong>[分摊]</strong>" : ""}</div>
+        <div style="font-size:0.75rem;color:var(--text-muted);">${item.side}${item.slot} · ${markBadge(item.sonyMark)}</div>
+        <div>分摊标：${markBadge(afterMark)}</div>
+      </button>`;
+    }).join("");
+
+    // Swap banner
+    const banner = document.getElementById("p2aSwapBanner");
+    if (swap.needSwap) {
+      banner.innerHTML = `<strong>44 分摊判定：${swap.reason}</strong><br>
+        换到左边：${roleBadge(swap.swapToLeft)} → ${markBadge("攻1")} &nbsp;|&nbsp;
+        换到右边/下边：${roleBadge(swap.swapToRight)} → ${markBadge("锁1")}`;
+    } else {
+      banner.innerHTML = `<strong>44 分摊判定：</strong>${swap.reason}`;
+    }
+
+    // SVG Arena rotated by eye direction
+    const cx = 190, cy = 190, r = 135;
+    const deg = p2aEye * 45;
+    const eyeY = cy - r - 6;
+    const leftPts = p2aIsRemote
+      ? [[cx - 55, cy - 95], [cx - 102, cy - 42], [cx - 102, cy + 42], [cx - 55, cy + 95]]
+      : [[cx - 68, cy - 86], [cx - 68, cy - 28], [cx - 68, cy + 28], [cx - 68, cy + 86]];
+    const rightPts = p2aIsRemote
+      ? [[cx + 55, cy - 95], [cx + 102, cy - 42], [cx + 102, cy + 42], [cx + 55, cy + 95]]
+      : [[cx + 68, cy - 86], [cx + 68, cy - 28], [cx + 68, cy + 28], [cx + 68, cy + 86]];
+
+    function rotPt(px, py) {
+      const rad = deg * Math.PI / 180;
+      const dx = px - cx, dy = py - cy;
+      return [cx + dx * Math.cos(rad) - dy * Math.sin(rad), cy + dx * Math.sin(rad) + dy * Math.cos(rad)];
+    }
+
+    const eyePos = rotPt(cx, eyeY);
+    let inner = `
+      <line x1="${eyePos[0].toFixed(1)}" y1="${eyePos[1].toFixed(1)}" x2="${cx}" y2="${cy}" stroke="rgba(248,81,73,0.45)" stroke-width="14"/>
+      <circle cx="${eyePos[0].toFixed(1)}" cy="${eyePos[1].toFixed(1)}" r="15" fill="#161b22" stroke="#f85149" stroke-width="2.5"/>
+      <text x="${eyePos[0].toFixed(1)}" y="${(eyePos[1] + 4).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#f85149">眼(上)</text>
+    `;
+
+    for (let i = 0; i < 4; i++) {
+      const lp = rotPt(leftPts[i][0], leftPts[i][1]);
+      const rp = rotPt(rightPts[i][0], rightPts[i][1]);
+      const rSonyIdx = p2aIsRemote ? (3 - i) : i;
+      const lIdx = leftOrder[i];
+      const rIdx = rightOrder[i];
+      const lSub = `${SONY_META[i].name}${p2aStackTargets.includes(lIdx) ? "·分摊" : ""}`;
+      const rSub = `${SONY_META[rSonyIdx].name}${p2aStackTargets.includes(rIdx) ? "·分摊" : ""}`;
+      inner += svgPlayerToken(lp[0], lp[1], lIdx, leftMarks[i], lSub);
+      inner += svgPlayerToken(rp[0], rp[1], rIdx, rightMarks[i], rSub);
+    }
+
+    if (swap.needSwap) {
+      const findPt = targetIdx => {
+        const li = leftOrder.indexOf(targetIdx);
+        if (li >= 0) return rotPt(leftPts[li][0], leftPts[li][1]);
+        const ri = rightOrder.indexOf(targetIdx);
+        return rotPt(rightPts[ri][0], rightPts[ri][1]);
+      };
+      const pL = findPt(swap.swapToLeft);
+      const pR = findPt(swap.swapToRight);
+      inner += `<line x1="${pL[0].toFixed(1)}" y1="${pL[1].toFixed(1)}" x2="${pR[0].toFixed(1)}" y2="${pR[1].toFixed(1)}" stroke="#d29922" stroke-width="2.5" stroke-dasharray="6 4"/>`;
+    }
+
+    document.getElementById("p2aSvg").innerHTML = svgArenaBase(cx, cy, r) + inner;
+  }
+
+  document.getElementById("p2aMidBtn").addEventListener("click", () => { p2aIsRemote = false; renderP2A(); });
+  document.getElementById("p2aFarBtn").addEventListener("click", () => { p2aIsRemote = true; renderP2A(); });
+  document.getElementById("p2aRandomBtn").addEventListener("click", () => { randomizeP2A(); renderP2A(); });
+  document.getElementById("p2aEyeBtns").addEventListener("click", e => {
+    const btn = e.target.closest("[data-eye]");
+    if (!btn) return;
+    p2aEye = Number(btn.dataset.eye);
+    renderP2A();
+  });
+  document.getElementById("p2aRoster").addEventListener("click", e => {
+    const btn = e.target.closest("[data-p2a-idx]");
+    if (!btn) return;
+    const idx = Number(btn.dataset.p2aIdx);
+    if (p2aStackTargets.includes(idx)) return;
+    p2aStackTargets = [p2aStackTargets[1], idx];
+    renderP2A();
+  });
+  document.getElementById("p2aPresetSplit").addEventListener("click", () => {
+    const { leftOrder, rightOrder } = getP2AOrders();
+    p2aStackTargets = [leftOrder[0], rightOrder[2]];
+    renderP2A();
+  });
+  document.getElementById("p2aPresetBothLeft").addEventListener("click", () => {
+    const { leftOrder } = getP2AOrders();
+    p2aStackTargets = [leftOrder[1], leftOrder[3]];
+    renderP2A();
+  });
+  document.getElementById("p2aPresetBothRight").addEventListener("click", () => {
+    const { rightOrder } = getP2AOrders();
+    p2aStackTargets = [rightOrder[0], rightOrder[2]];
+    renderP2A();
+  });
+  randomizeP2A();
+  renderP2A();
+
+  // ================= P2C 转场 =================
+  let p2cState = {};
+  function randomizeP2C() {
+    const pool = shuffled([0, 1, 2, 3, 4, 5, 6, 7]);
+    p2cState = {
+      spread: pool.slice(0, 4).sort((a, b) => a - b),
+      stack: pool.slice(4, 6).sort((a, b) => a - b),
+      idle: pool.slice(6, 8).sort((a, b) => a - b)
+    };
+  }
+  function renderP2C() {
+    const cx = 170, cy = 170, r = 122;
+    const atkMarks = ["攻1", "攻2", "攻3", "攻4"];
+    document.getElementById("p2cTableBody").innerHTML = `
+      <tr><td>蓝圈分散 (<code>3425</code>)</td><td>4 人</td><td>${atkMarks.map(markBadge).join(" ")}</td><td>${p2cState.spread.map(roleBadge).join(" ")}</td></tr>
+      <tr><td>点名分摊 (<code>3426</code>)</td><td>2 人</td><td>${markBadge("锁1")} ${markBadge("锁2")}</td><td>${p2cState.stack.map(roleBadge).join(" ")}</td></tr>
+      <tr><td>无 Buff 闲人</td><td>2 人</td><td>${markBadge("禁1")} ${markBadge("禁2")}</td><td>${p2cState.idle.map(roleBadge).join(" ")}</td></tr>
+    `;
+    const degs = [-90, -30, 30, 90, -150, 150, -150, 150];
+    const players = [...p2cState.spread.map((idx, i) => ({ idx, mark: atkMarks[i], deg: degs[i], radOff: 0 })),
+                     ...p2cState.stack.map((idx, i) => ({ idx, mark: `锁${i + 1}`, deg: degs[4 + i], radOff: -12 })),
+                     ...p2cState.idle.map((idx, i) => ({ idx, mark: `禁${i + 1}`, deg: degs[6 + i], radOff: 16 }))];
+    let inner = "";
+    players.forEach(p => {
+      const rad = p.deg * Math.PI / 180;
+      const dist = 88 + p.radOff;
+      const x = cx + Math.sin(rad) * dist;
+      const y = cy + Math.cos(rad) * dist;
+      inner += svgPlayerToken(x, y, p.idx, p.mark);
+    });
+    document.getElementById("p2cSvg").innerHTML = svgArenaBase(cx, cy, r) + inner;
+  }
+  document.getElementById("p2cRandomBtn").addEventListener("click", () => { randomizeP2C(); renderP2C(); });
+  randomizeP2C();
+  renderP2C();
+
+  // ================= P3B 小电视 =================
+  let p3bCannon = [];
+  let p3bRight = true;
+  function randomizeP3B() {
+    p3bCannon = shuffled([0, 1, 2, 3, 4, 5, 6, 7]).slice(0, 3);
+  }
+  function renderP3B() {
+    document.getElementById("p3bRightBtn").classList.toggle("active", p3bRight);
+    document.getElementById("p3bLeftBtn").classList.toggle("active", !p3bRight);
+    const nonCannon = P3B_ORDER.filter(i => !p3bCannon.includes(i));
+    const cannon = P3B_ORDER.filter(i => p3bCannon.includes(i));
+    const atkMarks = ["攻1", "攻2", "攻3", "攻4", "攻5"];
+    const bindMarks = ["锁1", "锁2", "锁3"];
+
+    document.getElementById("p3bTableBody").innerHTML = `
+      <tr><td>无小电视（5 人）</td><td>${atkMarks.map(markBadge).join(" ")}</td><td>${nonCannon.map(roleBadge).join(" ")}</td></tr>
+      <tr><td>小电视 <code>3452/3453</code>（3 人）</td><td>${bindMarks.map(markBadge).join(" ")}</td><td>${cannon.map(roleBadge).join(" ")}</td></tr>
+    `;
+
+    const cx = 180, cy = 180, r = 132;
+    const safeX = p3bRight ? cx - 64 : cx + 64;
+    const dangerX = p3bRight ? cx + 64 : cx - 64;
+    let inner = p3bRight
+      ? `<path d="M ${cx} ${cy - r} A ${r} ${r} 0 0 1 ${cx} ${cy + r} Z" fill="rgba(248,81,73,0.14)"/>`
+      : `<path d="M ${cx} ${cy - r} A ${r} ${r} 0 0 0 ${cx} ${cy + r} Z" fill="rgba(248,81,73,0.14)"/>`;
+    inner += `<text x="${safeX}" y="${cy - 108}" text-anchor="middle" font-size="11" font-weight="700" fill="#3fb950">安全半场（6人）</text>`;
+    inner += `<text x="${dangerX}" y="${cy - 108}" text-anchor="middle" font-size="11" font-weight="700" fill="#f85149">光头扫描危险区（2人）</text>`;
+
+    // TopReborn.P3.cs:431-440 staticPos（打右左安全；打左仅 Rank 0,3,4,5 镜像）
+    const staticPos = [
+      [99.0, 91.0],   // Rank 0: 攻1
+      [110.0, 100.0], // Rank 1: 攻2
+      [118.0, 100.0], // Rank 2: 攻3
+      [99.0, 109.0],  // Rank 3: 攻4
+      [99.0, 119.0],  // Rank 4: 攻5
+      [93.0, 82.0],   // Rank 5: 锁1
+      [86.0, 92.5],   // Rank 6: 锁2
+      [86.0, 107.5]   // Rank 7: 锁3
+    ];
+    const flipRanks = new Set([0, 3, 4, 5]);
+    const allOrdered = [...nonCannon.map((idx, i) => ({ idx, rank: i, mark: atkMarks[i], sub: "" })),
+                        ...cannon.map((idx, i) => ({ idx, rank: 5 + i, mark: bindMarks[i], sub: "小电视" }))];
+
+    allOrdered.forEach(item => {
+      let [wx, wz] = staticPos[item.rank];
+      if (!p3bRight && flipRanks.has(item.rank)) wx = 200 - wx;
+      const [sx, sy] = worldToSvg(wx, wz, cx, cy, r);
+      inner += svgPlayerToken(sx, sy, item.idx, item.mark, item.sub);
+    });
+
+    document.getElementById("p3bSvg").innerHTML = svgArenaBase(cx, cy, r) + inner;
+  }
+  document.getElementById("p3bRightBtn").addEventListener("click", () => { p3bRight = true; renderP3B(); });
+  document.getElementById("p3bLeftBtn").addEventListener("click", () => { p3bRight = false; renderP3B(); });
+  document.getElementById("p3bRandomBtn").addEventListener("click", () => { randomizeP3B(); renderP3B(); });
+  randomizeP3B();
+  renderP3B();
+
+  // ================= P4 44分摊 =================
+  let p4Stacks = [2, 3]; // H1(左), H2(右) 默认不换位
+  const P4_SPREAD_REGIONS = [11, 5, 13, 3, 14, 2, 12, 4];
+  function computeP4Swap() {
+    const [s0, s1] = p4Stacks;
+    const p0 = P4_BASE[s0], p1 = P4_BASE[s1];
+    const left0 = p0 <= 4, left1 = p1 <= 4;
+    if (left0 !== left1) {
+      return { needSwap: false, reason: "左右半场各有 1 个分摊点名，无需换位，不标任何头标", swapToLeft: -1, swapToRight: -1 };
+    }
+    if (left0 && left1) {
+      const swapToRight = p0 > p1 ? s0 : s1;
+      return { needSwap: true, reason: "2 个分摊点名均在左半场，D2 与左下方分摊目标换位", swapToLeft: 5, swapToRight };
+    }
+    const swapToLeft = p0 < p1 ? s0 : s1;
+    return { needSwap: true, reason: "2 个分摊点名均在右半场，D1 与右下方分摊目标换位", swapToLeft, swapToRight: 4 };
+  }
+  function renderP4() {
+    const swap = computeP4Swap();
+    const orderDisplay = [0, 6, 2, 4, 5, 3, 7, 1]; // MT, D3, H1, D1, D2, H2, D4, ST
+    document.getElementById("p4Roster").innerHTML = orderDisplay.map(idx => {
+      const isStack = p4Stacks.includes(idx);
+      const side = P4_BASE[idx] <= 4 ? "左" : "右";
+      let mark = "";
+      if (swap.needSwap) {
+        if (idx === swap.swapToLeft) mark = "攻1";
+        else if (idx === swap.swapToRight) mark = "锁1";
+      }
+      return `<button type="button" class="player-btn ${isStack ? "selected" : ""}" data-p4-idx="${idx}">
+        <div>${roleBadge(idx)} ${isStack ? "<strong>[分摊]</strong>" : ""}</div>
+        <div style="font-size:0.75rem;color:var(--text-muted);">${side}半场 · 优先值 ${P4_BASE[idx]}</div>
+        <div>标点：${markBadge(mark)}</div>
+      </button>`;
+    }).join("");
+
+    const banner = document.getElementById("p4SwapBanner");
+    if (swap.needSwap) {
+      banner.innerHTML = `<strong>P4 分摊判定：${swap.reason}</strong><br>
+        换到左边：${roleBadge(swap.swapToLeft)} → ${markBadge("攻1")} &nbsp;|&nbsp;
+        换到右边：${roleBadge(swap.swapToRight)} → ${markBadge("锁1")}`;
+    } else {
+      banner.innerHTML = `<strong>P4 分摊判定：</strong>${swap.reason}`;
+    }
+
+    const cx = 180, cy = 180, r = 132;
+    let inner = `
+      <line x1="${cx}" y1="${cy}" x2="${cx - 48}" y2="${cy + 130}" stroke="rgba(63,185,80,0.45)" stroke-width="2" stroke-dasharray="5 3"/>
+      <line x1="${cx}" y1="${cy}" x2="${cx + 48}" y2="${cy + 130}" stroke="rgba(88,166,255,0.45)" stroke-width="2" stroke-dasharray="5 3"/>
+      <text x="${cx - 72}" y="${cy + 126}" text-anchor="middle" font-size="10.5" fill="#3fb950">左分摊点</text>
+      <text x="${cx + 72}" y="${cy + 126}" text-anchor="middle" font-size="10.5" fill="#58a6ff">右分摊点</text>
+    `;
+    const pts = {};
+    for (let i = 0; i < 8; i++) {
+      const rad = P4_SPREAD_REGIONS[i] * 22.5 * Math.PI / 180;
+      const x = cx + Math.sin(rad) * 94;
+      const y = cy + Math.cos(rad) * 94;
+      pts[i] = [x, y];
+      let mark = "";
+      if (swap.needSwap) {
+        if (i === swap.swapToLeft) mark = "攻1";
+        else if (i === swap.swapToRight) mark = "锁1";
+      }
+      inner += svgPlayerToken(x, y, i, mark, p4Stacks.includes(i) ? "分摊" : "");
+    }
+    if (swap.needSwap) {
+      const pL = pts[swap.swapToLeft], pR = pts[swap.swapToRight];
+      inner += `<line x1="${pL[0].toFixed(1)}" y1="${pL[1].toFixed(1)}" x2="${pR[0].toFixed(1)}" y2="${pR[1].toFixed(1)}" stroke="#d29922" stroke-width="2.5" stroke-dasharray="6 4"/>`;
+    }
+    document.getElementById("p4Svg").innerHTML = svgArenaBase(cx, cy, r) + inner;
+  }
+  document.getElementById("p4Roster").addEventListener("click", e => {
+    const btn = e.target.closest("[data-p4-idx]");
+    if (!btn) return;
+    const idx = Number(btn.dataset.p4Idx);
+    if (p4Stacks.includes(idx)) return;
+    p4Stacks = [p4Stacks[1], idx];
+    renderP4();
+  });
+  document.getElementById("p4PresetSplit").addEventListener("click", () => { p4Stacks = [2, 3]; renderP4(); });
+  document.getElementById("p4PresetBothLeft").addEventListener("click", () => { p4Stacks = [2, 4]; renderP4(); });
+  document.getElementById("p4PresetBothRight").addEventListener("click", () => { p4Stacks = [3, 5]; renderP4(); });
+  renderP4();
+
+  // ================= P5 一运~四传（均以相对北为北） =================
+  let p5Tab = "p5a1";
+  let p5Data = {};
+  let p5a2Right = true;
+  let p5b1Remote = false;
+  let p5b2Cw = true;
+
+  function randomizeP5() {
+    const pool = shuffled([0, 1, 2, 3, 4, 5, 6, 7]);
+    p5Data = {
+      p5a1: {
+        near: pool.slice(0, 4).sort((a, b) => a - b),
+        farA: [pool[4], pool[5]].sort((a, b) => a - b),
+        farB: [pool[6], pool[7]].sort((a, b) => a - b)
+      },
+      p5b1: [0, 1, 2, 3].map(i => [pool[i * 2], pool[i * 2 + 1]].sort((a, b) => a - b)),
+      p5b2: { near: pool[0], dist: pool[1], others: pool.slice(2).sort((a, b) => a - b) },
+      p5c2: { near1: pool[0], dist1: pool[1], others: pool.slice(2).sort((a, b) => a - b) },
+      p5c3: { near2: pool[0], dist2: pool[1], others: pool.slice(2).sort((a, b) => a - b) }
+    };
+    if (p5Data.p5a1.farA[0] > p5Data.p5a1.farB[0]) {
+      [p5Data.p5a1.farA, p5Data.p5a1.farB] = [p5Data.p5a1.farB, p5Data.p5a1.farA];
+    }
+  }
+
+  function renderP5SubControls() {
+    const ctrl = document.getElementById("p5SubControls");
+    let extraBtns = "";
+    if (p5Tab === "p5a2") {
+      extraBtns = `
+        <button class="btn ${p5a2Right ? "active" : ""}" id="p5a2RightBtn" type="button">蟑螂右刀 (31636)</button>
+        <button class="btn ${!p5a2Right ? "active" : ""}" id="p5a2LeftBtn" type="button">蟑螂左刀 (31637)</button>
+      `;
+    } else if (p5Tab === "p5b1") {
+      extraBtns = `
+        <button class="btn ${!p5b1Remote ? "active" : ""}" id="p5b1MidBtn" type="button">近线 (3427)</button>
+        <button class="btn ${p5b1Remote ? "active" : ""}" id="p5b1FarBtn" type="button">远线 (3428)</button>
+      `;
+    } else if (p5Tab === "p5b2") {
+      extraBtns = `
+        <button class="btn ${p5b2Cw ? "active" : ""}" id="p5b2CwBtn" type="button">圆环顺时针</button>
+        <button class="btn ${!p5b2Cw ? "active" : ""}" id="p5b2CcwBtn" type="button">圆环逆时针</button>
+      `;
+    }
+    ctrl.innerHTML = `<button class="btn" id="p5RandomBtn" type="button">重新随机本子阶段</button>${extraBtns}`;
+    document.getElementById("p5RandomBtn").addEventListener("click", () => { randomizeP5(); renderP5(); });
+    if (p5Tab === "p5a2") {
+      document.getElementById("p5a2RightBtn").addEventListener("click", () => { p5a2Right = true; renderP5(); });
+      document.getElementById("p5a2LeftBtn").addEventListener("click", () => { p5a2Right = false; renderP5(); });
+    } else if (p5Tab === "p5b1") {
+      document.getElementById("p5b1MidBtn").addEventListener("click", () => { p5b1Remote = false; renderP5(); });
+      document.getElementById("p5b1FarBtn").addEventListener("click", () => { p5b1Remote = true; renderP5(); });
+    } else if (p5Tab === "p5b2") {
+      document.getElementById("p5b2CwBtn").addEventListener("click", () => { p5b2Cw = true; renderP5(); });
+      document.getElementById("p5b2CcwBtn").addEventListener("click", () => { p5b2Cw = false; renderP5(); });
+    }
+  }
+
+  function renderP5() {
+    document.querySelectorAll("#p5Tabs [data-p5]").forEach(b => b.classList.toggle("active", b.dataset.p5 === p5Tab));
+    renderP5SubControls();
+
+    const cx = 180, cy = 180, r = 128;
+    const svg = document.getElementById("p5Svg");
+    const box = document.getElementById("p5DetailBox");
+
+    if (p5Tab === "p5a1") {
+      const d = p5Data.p5a1;
+      const atk = ["攻1", "攻2", "攻3", "攻4"];
+      box.innerHTML = `
+        <h3 style="margin-top:0;">P5A1 一运（阶段 5.1 · 相对北=光头，相对南=蟑螂）</h3>
+        <p><strong>半区分配：</strong>远线 4 人在<strong>光头半区</strong>（相对北），近线 4 人在<strong>蟑螂半区</strong>（相对南）；标点后由 P5A2 一传沿用至 <code>ActionEffect: 31636|31637</code> 清标。</p>
+        <table>
+          <thead><tr><th>组别</th><th>头标</th><th>说明与待命位置（<code>CalcWaitPoint</code>）</th></tr></thead>
+          <tbody>
+            <tr><td>近线内/外侧（蟑螂半区）</td><td>${atk.map(markBadge).join(" ")}</td><td>${d.near.map(roleBadge).join(" ")}：攻1/2 靠内，攻3/4 靠外</td></tr>
+            <tr><td>远线第 1 对（光头半区内侧）</td><td>${markBadge("锁1")} + 无标</td><td>${roleBadge(d.farA[0])}（锁1），搭档 ${roleBadge(d.farA[1])} 留空</td></tr>
+            <tr><td>远线第 2 对（光头半区外侧）</td><td>${markBadge("锁2")} + 无标</td><td>${roleBadge(d.farB[0])}（锁2），搭档 ${roleBadge(d.farB[1])} 留空</td></tr>
+          </tbody>
+        </table>`;
+      let inner = `
+        <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} Z" fill="rgba(88,166,255,0.10)"/>
+        <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 0 ${cx + r} ${cy} Z" fill="rgba(232,93,74,0.10)"/>
+      `;
+      const f1L = worldToSvg(90, 94, cx, cy, r), f1R = worldToSvg(110, 94, cx, cy, r);
+      const f2L = worldToSvg(90, 86, cx, cy, r), f2R = worldToSvg(110, 86, cx, cy, r);
+      const n1L = worldToSvg(90, 106, cx, cy, r), n1R = worldToSvg(110, 106, cx, cy, r);
+      const n2L = worldToSvg(90, 114, cx, cy, r), n2R = worldToSvg(110, 114, cx, cy, r);
+      inner += `<line x1="${f1L[0]}" y1="${f1L[1]}" x2="${f1R[0]}" y2="${f1R[1]}" stroke="#58a6ff" stroke-width="2" stroke-dasharray="5 3"/>`;
+      inner += `<line x1="${f2L[0]}" y1="${f2L[1]}" x2="${f2R[0]}" y2="${f2R[1]}" stroke="#58a6ff" stroke-width="2" stroke-dasharray="5 3"/>`;
+      inner += svgPlayerToken(f1L[0], f1L[1], d.farA[0], "锁1", "远线1内");
+      inner += svgPlayerToken(f1R[0], f1R[1], d.farA[1], "", "锁1搭档");
+      inner += svgPlayerToken(f2L[0], f2L[1], d.farB[0], "锁2", "远线2外");
+      inner += svgPlayerToken(f2R[0], f2R[1], d.farB[1], "", "锁2搭档");
+      const nearPts = [n1L, n1R, n2L, n2R];
+      d.near.forEach((idx, i) => {
+        inner += svgPlayerToken(nearPts[i][0], nearPts[i][1], idx, atk[i], i < 2 ? "近内" : "近外");
+      });
+      svg.innerHTML = svgRelativeArenaBase(cx, cy, r, "相对北：光头（远线半区）", "相对南：蟑螂（近线半区）") + inner;
+    } else if (p5Tab === "p5a2") {
+      const d = p5Data.p5a1;
+      box.innerHTML = `
+        <h3 style="margin-top:0;">P5A2 一传（阶段 5.15 · 沿用一运头标）</h3>
+        <p><strong>清标时机：</strong>蟑螂左右刀 <code>ActionEffect: 31636|31637</code> 判定完毕立即清标（兜底：二运 <code>32788</code>）。</p>
+        <table>
+          <thead><tr><th>头标（沿用一运）</th><th>职责</th><th>基准坐标（蟑螂右刀 / 在南）</th></tr></thead>
+          <tbody>
+            <tr><td>${markBadge("攻1")} ${roleBadge(d.near[0])}</td><td>FarTarget</td><td><code>(98, 119)</code> 蟑螂侧最远</td></tr>
+            <tr><td>${markBadge("攻2")} ${roleBadge(d.near[1])}</td><td>FarTarget</td><td><code>(89.4, 83.8)</code> 对侧最远</td></tr>
+            <tr><td>${markBadge("攻3")} ${roleBadge(d.near[2])}</td><td>NearTarget</td><td><code>(91.1, 111.1)</code> 近线目标</td></tr>
+            <tr><td>${markBadge("攻4")} ${roleBadge(d.near[3])}</td><td>NearTarget</td><td><code>(86.3, 113.7)</code> 近线目标</td></tr>
+            <tr><td>${markBadge("锁1")} ${roleBadge(d.farA[0])}</td><td>FarSource</td><td><code>(80.5, 100)</code> 远线源</td></tr>
+            <tr><td>${markBadge("锁2")} ${roleBadge(d.farB[0])}</td><td>NearSource</td><td><code>(93.5, 100)</code> 近线源</td></tr>
+            <tr><td>无标 ${roleBadge(d.farA[1])} ${roleBadge(d.farB[1])}</td><td>Idle</td><td><code>(83.8, 89)</code> 闲人安全点</td></tr>
+          </tbody>
+        </table>`;
+      const beetlePt = worldToSvg(100, 120, cx, cy, r);
+      const cleaveDanger = p5a2Right
+        ? `<path d="M ${cx} ${cy - r} A ${r} ${r} 0 0 1 ${cx} ${cy + r} Z" fill="rgba(248,81,73,0.16)"/>`
+        : `<path d="M ${cx} ${cy - r} A ${r} ${r} 0 0 0 ${cx} ${cy + r} Z" fill="rgba(248,81,73,0.16)"/>`;
+      let inner = cleaveDanger;
+      inner += `<circle cx="${beetlePt[0]}" cy="${beetlePt[1]}" r="8" fill="#f85149"/><text x="${beetlePt[0]}" y="${beetlePt[1] - 11}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#f85149">蟑螂(${p5a2Right ? "扫右" : "扫左"})</text>`;
+
+      const rawCoords = [
+        { idx: d.near[0], mark: "攻1", pos: [98, 119], sub: "远目标" },
+        { idx: d.near[1], mark: "攻2", pos: [89.4, 83.8], sub: "远目标" },
+        { idx: d.near[2], mark: "攻3", pos: [91.1, 111.1], sub: "近目标" },
+        { idx: d.near[3], mark: "攻4", pos: [86.3, 113.7], sub: "近目标" },
+        { idx: d.farA[0], mark: "锁1", pos: [80.5, 100], sub: "远线源" },
+        { idx: d.farB[0], mark: "锁2", pos: [93.5, 100], sub: "近线源" }
+      ];
+      rawCoords.forEach(c => {
+        const wx = p5a2Right ? c.pos[0] : 200 - c.pos[0];
+        const [sx, sy] = worldToSvg(wx, c.pos[1], cx, cy, r);
+        inner += svgPlayerToken(sx, sy, c.idx, c.mark, c.sub);
+      });
+      const idleWx = p5a2Right ? 83.8 : 200 - 83.8;
+      const [ix, iy] = worldToSvg(idleWx, 89, cx, cy, r);
+      inner += `<circle cx="${ix}" cy="${iy}" r="4" fill="#3fb950"/>`;
+      inner += svgPlayerToken(ix - 15, iy + 6, d.farA[1], "", "闲人");
+      inner += svgPlayerToken(ix + 16, iy - 12, d.farB[1], "", "闲人");
+      svg.innerHTML = svgRelativeArenaBase(cx, cy, r, "相对北：光头", "相对南：蟑螂") + inner;
+    } else if (p5Tab === "p5b1") {
+      const d = p5Data.p5b1;
+      const high = ["攻1", "攻2", "攻3", "攻4"];
+      const low = ["锁1", "锁2", "锁3", "方块"];
+      const names = ["圆(416)", "三角(417)", "方块(418)", "叉(419)"];
+      box.innerHTML = `
+        <h3 style="margin-top:0;">P5B1 二运八方索尼（阶段 5.2 · 相对北=男人）</h3>
+        <p><strong>清标时机：</strong>八方波动炮 <code>ActionEffect: 31603</code> 判定完毕立即清标（与 <code>TopReborn.P5B.cs</code> 八方站位一致）。</p>
+        <table>
+          <thead><tr><th>索尼图形</th><th>高优先级</th><th>标点</th><th>低优先级</th><th>标点</th></tr></thead>
+          <tbody>${d.map((p, i) => `<tr><td>${names[i]}</td><td>${roleBadge(p[0])}</td><td>${markBadge(high[i])}</td><td>${roleBadge(p[1])}</td><td>${markBadge(low[i])}</td></tr>`).join("")}</tbody>
+        </table>`;
+      // Rank 0..7 in TopReborn.P5B.cs: 攻1,攻2,攻3,攻4,方块,锁3,锁2,锁1
+      const ordered = [
+        { idx: d[0][0], mark: "攻1", sub: "圆高" },
+        { idx: d[1][0], mark: "攻2", sub: "角高" },
+        { idx: d[2][0], mark: "攻3", sub: "方高" },
+        { idx: d[3][0], mark: "攻4", sub: "叉高" },
+        { idx: d[3][1], mark: "方块", sub: "叉低" },
+        { idx: d[2][1], mark: "锁3", sub: "方低" },
+        { idx: d[1][1], mark: "锁2", sub: "角低" },
+        { idx: d[0][1], mark: "锁1", sub: "圆低" }
+      ];
+      const manPt = worldToSvg(100, 80, cx, cy, r);
+      let inner = `<circle cx="${manPt[0]}" cy="${manPt[1]}" r="8" fill="#58a6ff"/><text x="${manPt[0]}" y="${manPt[1] + 18}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#58a6ff">男人</text>`;
+      ordered.forEach((item, rank) => {
+        const reg = (8 + 1 + rank * 2) % 16;
+        const baseR = p5b1Remote ? 19.75 : 11.75;
+        const ext = (!p5b1Remote && (rank === 0 || rank === 7)) ? 1 : (p5b1Remote && (rank === 1 || rank === 6)) ? -1 : 0;
+        const rad = reg * 22.5 * Math.PI / 180;
+        const wx = 100 + Math.sin(rad) * (baseR + ext);
+        const wz = 100 + Math.cos(rad) * (baseR + ext);
+        const [sx, sy] = worldToSvg(wx, wz, cx, cy, r);
+        inner += svgPlayerToken(sx, sy, item.idx, item.mark, item.sub);
+      });
+      svg.innerHTML = svgRelativeArenaBase(cx, cy, r, `相对北：男人（${p5b1Remote ? "远线" : "近线"}）`, "") + inner;
+    } else if (p5Tab === "p5b2") {
+      const d = p5Data.p5b2;
+      const marks = ["攻1", "攻2", "攻3", "攻4", "锁1", "锁2"];
+      box.innerHTML = `
+        <h3 style="margin-top:0;">P5B2 二传（阶段 5.25 · 相对北=女人）</h3>
+        <p><strong>清标时机：</strong><code>ActionEffect: 31625|33040</code> 判定完毕清标（兜底：三运 <code>32789</code>）。</p>
+        <table>
+          <thead><tr><th>角色分类</th><th>头标</th><th>示例成员</th></tr></thead>
+          <tbody>
+            <tr><td>非世界 6 人（按潜能量升序、职能升序）</td><td>${marks.map(markBadge).join(" ")}</td><td>${d.others.map(roleBadge).join(" ")}</td></tr>
+            <tr><td>近世界 (<code>3442</code>)</td><td>${markBadge("禁1")}</td><td>${roleBadge(d.near)}</td></tr>
+            <tr><td>远世界 (<code>3443</code>)</td><td>${markBadge("禁2")}</td><td>${roleBadge(d.dist)}</td></tr>
+          </tbody>
+        </table>`;
+      // TopReborn.P5B.cs:409-423（以女人在南为基准 -> rot180 转到女人在相对北）
+      const basePts = [
+        [80.5, 100], [119.5, 100], [98, 89], [94.74, 81.74],
+        [110, 100], [105.26, 81.74], [111.34, 116.22], [88.66, 116.22]
+      ];
+      const all = [...d.others.map((idx, i) => ({ idx, rank: i, mark: marks[i], sub: "" })),
+                   { idx: d.near, rank: 6, mark: "禁1", sub: "近世界" },
+                   { idx: d.dist, rank: 7, mark: "禁2", sub: "远世界" }];
+      const womanPt = worldToSvg(100, 80, cx, cy, r);
+      let inner = `<circle cx="${womanPt[0]}" cy="${womanPt[1]}" r="8" fill="#b392f0"/><text x="${womanPt[0]}" y="${womanPt[1] + 18}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#b392f0">女人</text>`;
+      all.forEach(item => {
+        let [wx, wz] = basePts[item.rank];
+        if (!p5b2Cw && (item.rank === 0 || item.rank === 1 || item.rank === 4)) wx = 200 - wx;
+        const [rx, rz] = rot180(wx, wz);
+        const [sx, sy] = worldToSvg(rx, rz, cx, cy, r);
+        inner += svgPlayerToken(sx, sy, item.idx, item.mark, item.sub);
+      });
+      svg.innerHTML = svgRelativeArenaBase(cx, cy, r, `相对北：女人（${p5b2Cw ? "顺时针" : "逆时针"}）`, "") + inner;
+    } else if (p5Tab === "p5c2") {
+      const d = p5Data.p5c2;
+      const marks = ["攻3", "攻4", "锁1", "锁2", "禁1", "禁2"];
+      box.innerHTML = `
+        <h3 style="margin-top:0;">P5C2 三传（阶段 5.35 · 相对北=欧米茄扫描侧）</h3>
+        <p><strong>清标时机：</strong>欧米茄半场刀 <code>ActionEffect: 31638|31639</code> 完毕清标。</p>
+        <table>
+          <thead><tr><th>角色分类</th><th>头标</th><th>示例成员</th></tr></thead>
+          <tbody>
+            <tr><td>一传近世界 (<code>3442 + 3004</code>)</td><td>${markBadge("攻1")}</td><td>${roleBadge(d.near1)}</td></tr>
+            <tr><td>一传远世界 (<code>3443 + 3004</code>)</td><td>${markBadge("攻2")}</td><td>${roleBadge(d.dist1)}</td></tr>
+            <tr><td>其余 6 人（按潜能量升序，禁1/禁2 在相对北扫描侧）</td><td>${marks.map(markBadge).join(" ")}</td><td>${d.others.map(roleBadge).join(" ")}</td></tr>
+          </tbody>
+        </table>`;
+      // TopReborn.P5C.cs:327-334（以欧米茄打相对北半场为基准）
+      const basePts = [
+        [80.5, 100.5], [119.5, 100.5], [102, 111], [105.26, 118.26],
+        [90, 100.5], [94.74, 118.26], [90.8, 90.8], [109.2, 90.8]
+      ];
+      const all = [
+        { idx: d.near1, rank: 0, mark: "攻1", sub: "一传近" },
+        { idx: d.dist1, rank: 1, mark: "攻2", sub: "一传远" },
+        ...d.others.map((idx, i) => ({ idx, rank: 2 + i, mark: marks[i], sub: i >= 4 ? "安全侧" : "" }))
+      ];
+      let inner = `<path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} Z" fill="rgba(248,81,73,0.14)"/>`;
+      all.forEach(item => {
+        const [wx, wz] = basePts[item.rank];
+        const [sx, sy] = worldToSvg(wx, wz, cx, cy, r);
+        inner += svgPlayerToken(sx, sy, item.idx, item.mark, item.sub);
+      });
+      svg.innerHTML = svgRelativeArenaBase(cx, cy, r, "相对北：欧米茄扫描半场", "相对南：安全半场") + inner;
+    } else {
+      const d = p5Data.p5c3;
+      const marks = ["攻3", "攻4", "锁1", "锁2", "禁1", "禁2"];
+      box.innerHTML = `
+        <h3 style="margin-top:0;">P5C3 四传（阶段 5.38 · 相对北=蟑螂接线侧）</h3>
+        <p><strong>清标时机：</strong>蟑螂技能 <code>ActionEffect: 32374</code> 完毕清标（兜底：P6 <code>31649</code>）。</p>
+        <table>
+          <thead><tr><th>角色分类</th><th>头标</th><th>示例成员</th></tr></thead>
+          <tbody>
+            <tr><td>二传近世界 (<code>3442 + 3005</code>)</td><td>${markBadge("攻1")}</td><td>${roleBadge(d.near2)}</td></tr>
+            <tr><td>二传远世界 (<code>3443 + 3005</code>)</td><td>${markBadge("攻2")}</td><td>${roleBadge(d.dist2)}</td></tr>
+            <tr><td>其余 6 人（3 层潜能量排后标禁1/禁2 在相对北接蟑螂线）</td><td>${marks.map(markBadge).join(" ")}</td><td>${d.others.map(roleBadge).join(" ")}</td></tr>
+          </tbody>
+        </table>`;
+      // TopReborn.P5C.cs:423-430（以蟑螂在南为基准 -> rot180 转到蟑螂在相对北）
+      const basePts = [
+        [119.5, 100], [80.5, 100], [98, 89], [94.74, 81.74],
+        [110, 100], [105.26, 81.74], [110.3, 116.5], [89.7, 116.5]
+      ];
+      const all = [
+        { idx: d.near2, rank: 0, mark: "攻1", sub: "二传近" },
+        { idx: d.dist2, rank: 1, mark: "攻2", sub: "二传远" },
+        ...d.others.map((idx, i) => ({ idx, rank: 2 + i, mark: marks[i], sub: i >= 4 ? "接蟑螂线" : "" }))
+      ];
+      const beetlePt = worldToSvg(100, 80, cx, cy, r);
+      const stop1Pt = worldToSvg(...rot180(...basePts[6]), cx, cy, r);
+      const stop2Pt = worldToSvg(...rot180(...basePts[7]), cx, cy, r);
+      let inner = `
+        <line x1="${beetlePt[0]}" y1="${beetlePt[1]}" x2="${stop1Pt[0]}" y2="${stop1Pt[1]}" stroke="#f0883e" stroke-width="2" stroke-dasharray="5 3"/>
+        <line x1="${beetlePt[0]}" y1="${beetlePt[1]}" x2="${stop2Pt[0]}" y2="${stop2Pt[1]}" stroke="#f0883e" stroke-width="2" stroke-dasharray="5 3"/>
+        <circle cx="${beetlePt[0]}" cy="${beetlePt[1]}" r="8" fill="#f0883e"/>
+        <text x="${beetlePt[0]}" y="${beetlePt[1] + 18}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#f0883e">蟑螂</text>
+      `;
+      all.forEach(item => {
+        const [rx, rz] = rot180(...basePts[item.rank]);
+        const [sx, sy] = worldToSvg(rx, rz, cx, cy, r);
+        inner += svgPlayerToken(sx, sy, item.idx, item.mark, item.sub);
+      });
+      svg.innerHTML = svgRelativeArenaBase(cx, cy, r, "相对北：蟑螂（接线侧）", "") + inner;
+    }
+  }
+  document.getElementById("p5Tabs").addEventListener("click", e => {
+    const btn = e.target.closest("[data-p5]");
+    if (!btn) return;
+    p5Tab = btn.dataset.p5;
+    renderP5();
+  });
+  randomizeP5();
+  renderP5();
+})();
+</script>
+</body>
+</html>
