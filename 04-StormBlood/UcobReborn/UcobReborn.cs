@@ -38,11 +38,11 @@ public class UcobReborn
     const string UpdateInfo =
         $"""
         {Version}
-        1. 移除了 P3F_踩塔判定倒计时。
+        1. 修复 P1 黑球指路可能出现的报错
         """;
 
     private const string Name = "绝巴哈姆特 Reborn";
-    private const string Version = "0.0.0.4";
+    private const string Version = "0.0.0.5";
     private const string DebugVersion = "g";
     private int _runId = 0;
     public const bool Debugging = false;
@@ -557,12 +557,12 @@ public class UcobReborn
     {
         if (_upm.当前阶段 > 1999) return;
         var cnt = _upm.拘束器坐标.Count;
-        if (cnt == 1) return;
+        if (cnt != 2) return;
         
         if (!await WaitUntilConditions(
             conditions:
             [
-                () => _pd.SelectSpecificPriorityIndex(cnt - 1, true).Value >= 100,
+                () => _pd.Entries.Values.Count(entry => entry.Value >= 100) >= cnt,
             ])) return;
 
         if (!Debugging && _pd[sa.GetMyIndex()] < 100) return;
@@ -580,11 +580,12 @@ public class UcobReborn
     {
         if (_upm.当前阶段 > 1999) return;
         var cnt = _upm.拘束器坐标.Count;
+        if (cnt is < 1 or > 2) return;
         
         if (!await WaitUntilConditions(
             conditions:
             [
-                () => _pd.SelectSpecificPriorityIndex(cnt - 1, true).Value >= 100,
+                () => _pd.Entries.Values.Count(entry => entry.Value >= 100) >= cnt,
             ])) return;
         
         // 将黑球点名玩家添加进 members
