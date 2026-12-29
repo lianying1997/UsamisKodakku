@@ -38,11 +38,12 @@ public class UcobReborn
     const string UpdateInfo =
         $"""
         {Version}
-        1. 修复 P1 黑球指路可能出现的报错
+        1. 修复 P3E 黑球指路的索引越界报错
+        2. 尝试修复双塔尼亚重开后不显示目标圈问题
         """;
 
     private const string Name = "绝巴哈姆特 Reborn";
-    private const string Version = "0.0.0.5";
+    private const string Version = "0.0.0.6";
     private const string DebugVersion = "g";
     private int _runId = 0;
     public const bool Debugging = false;
@@ -62,12 +63,56 @@ public class UcobReborn
     public void Init(ScriptAccessory sa)
     {
         _runId++;
+        var runId = _runId;
         DrawTools.ResetLifecycle();
         _upm.Reset();
         _pd.Init("P1黑球");
         sa.Method.RemoveDraw(".*");
         sa.Method.ClearFrameworkUpdateAction(this);
-        sa.DebugMsg($"脚本 {Name} v{Version}{DebugVersion} 完成初始化，_runId {_runId}");
+        sa.DebugMsg($"脚本 {Name} v{Version}{DebugVersion} 完成初始化，_runId {runId}");
+        初始化双塔尼亚Async(sa, runId);
+    }
+
+    private IGameObject? 查找并记录双塔尼亚(ScriptAccessory sa, bool requireTargetable = true)
+    {
+        var cachedId = _upm.P1.双塔尼亚_ObjId;
+        if (cachedId != 0 &&
+            sa.GetById(cachedId) is { DataId: 8159 } cached &&
+            cached.IsValid() &&
+            (!requireTargetable || cached.IsTargetable))
+        {
+            return cached;
+        }
+
+        var boss = sa.Data.Objects.FirstOrDefault(o =>
+            o is { DataId: 8159 } &&
+            o.IsValid() &&
+            (!requireTargetable || o.IsTargetable));
+        if (boss != null)
+            _upm.P1.双塔尼亚_ObjId = boss.GameObjectId;
+        return boss;
+    }
+
+    private IGameObject? 从事件获取双塔尼亚(Event ev, ScriptAccessory sa)
+    {
+        if (sa.GetById(ev.SourceId) is { DataId: 8159 } sourceObj && sourceObj.IsValid())
+            return sourceObj;
+        if (sa.GetById(ev.TargetId) is { DataId: 8159 } targetObj && targetObj.IsValid())
+            return targetObj;
+        return null;
+    }
+
+    private async void 初始化双塔尼亚Async(ScriptAccessory sa, int runId, int timeoutMs = 10000, int intervalMs = 200)
+    {
+        var deadline = Environment.TickCount64 + timeoutMs;
+        while (Environment.TickCount64 < deadline)
+        {
+            if (_runId != runId || _upm.当前阶段 > 1999) return;
+            var boss = 查找并记录双塔尼亚(sa, requireTargetable: true);
+            if (boss != null)
+                return;
+            await Task.Delay(intervalMs);
+        }
     }
 
 
@@ -316,8 +361,11 @@ public class UcobReborn
             if (phaseKeep && _upm.当前阶段 != lastPhase) return;
         }
     
+        var bossObj = 查找并记录双塔尼亚(sa, requireTargetable: true) ?? 查找并记录双塔尼亚(sa, requireTargetable: false);
+        if (bossObj == null) return;
+
         var color = new Vector4(0.3f, 0.3f, 1, 4f);
-        sa.DrawDonut(_upm.P1.双塔尼亚_ObjId, 0, 20000, $"GEN_{_upm.当前阶段}_液体地狱引导范围", 16.5f, 15f, color);
+        sa.DrawDonut(bossObj.GameObjectId, 0, 20000, $"GEN_{_upm.当前阶段}_液体地狱引导范围", 16.5f, 15f, color);
 
         var biasRole = _upm.当前阶段 == 4000 ? 6 : 3;
         var ttsStr = sa.GetMyIndex() != biasRole ? "环内躲避" : "环外引导";
@@ -329,7 +377,6 @@ public class UcobReborn
         for (int i = 0; i < sa.Data.PartyList.Count; i++)
         {
             if (sa.GetById(sa.Data.PartyList[i]) is not { } obj) continue;
-            if (sa.GetById(_upm.P1.双塔尼亚_ObjId) is not { } bossObj) continue;
             
             var draw = sa.DrawCircle(sa.Data.PartyList[i], 0, 20000, 
                 $"GEN_{_upm.当前阶段}_液体地狱预警{i}", 6f, color2, draw: false);
@@ -413,33 +460,49 @@ public class UcobReborn
     }
 
     [ScriptMethod(name: "P1_记录双塔尼亚ID",
-        eventType: EventTypeEnum.StatusAdd, eventCondition: ["StatusID:627"],
+        eventType: EventTypeEnum.ActionEffect, eventCondition: ["TargetIndex:1"],
         userControl: Debugging)]
     public void P1_记录双塔尼亚ID(Event ev, ScriptAccessory sa)
     {
         if (_upm.当前阶段 > 1999) return;
-        
-        if (sa.GetById(ev.TargetId) is not { } obj) return;
-        if (obj.DataId != 8159) return;
-        
-        _upm.P1.双塔尼亚_ObjId = ev.TargetId;
+        if (_upm.P1.双塔尼亚_ObjId != 0 &&
+            sa.GetById(_upm.P1.双塔尼亚_ObjId) is { DataId: 8159 } cached &&
+            cached.IsValid())
+        {
+            return;
+        }
+
+        if (从事件获取双塔尼亚(ev, sa) is not { } boss) return;
+        _upm.P1.双塔尼亚_ObjId = boss.GameObjectId;
     }
-    
+
     [ScriptMethod(name: "P1_双塔透明化且显示中心",
-        eventType: EventTypeEnum.StatusAdd, eventCondition: ["StatusID:627"],
+        eventType: EventTypeEnum.ActionEffect, eventCondition: ["TargetIndex:1"],
         userControl: true)]
     public void P1_双塔透明化且显示中心(Event ev, ScriptAccessory sa)
     {
         if (_upm.当前阶段 > 1999) return;
-        
-        if (sa.GetById(ev.TargetId) is not { } obj) return;
-        if (obj.DataId != 8159) return;
-        
-        sa.AlphaModify(obj, 0.5f);
+        if (_upm.P1.双塔中心已绘制ObjId != 0 &&
+            sa.GetById(_upm.P1.双塔中心已绘制ObjId) is { DataId: 8159 } cached &&
+            cached.IsValid())
+        {
+            return;
+        }
+
+        if (从事件获取双塔尼亚(ev, sa) is not { } boss) return;
+        lock (_stateLock)
+        {
+            if (_upm.当前阶段 > 1999 || _upm.P1.双塔中心已绘制ObjId == boss.GameObjectId) return;
+            _upm.P1.双塔尼亚_ObjId = boss.GameObjectId;
+            _upm.P1.双塔中心已绘制ObjId = boss.GameObjectId;
+        }
+
+        sa.AlphaModify(boss, 0.5f);
+        sa.Method.RemoveDraw(@"P1_9999_双塔尼亚中心点.*");
         // 不能被转阶段的删除绘图删掉
-        sa.DrawCircle(_upm.P1.双塔尼亚_ObjId, 0, Int32.MaxValue, 
+        sa.DrawCircle(boss.GameObjectId, 0, Int32.MaxValue,
             $"P1_9999_双塔尼亚中心点_内圆", 0.4f, new Vector4(1, 0, 0, 2), useImgui: true);
-        sa.DrawDonut(_upm.P1.双塔尼亚_ObjId, 0, Int32.MaxValue, 
+        sa.DrawDonut(boss.GameObjectId, 0, Int32.MaxValue,
             $"P1_9999_双塔尼亚中心点_外环", 0.5f, 0.4f, new Vector4(0, 1, 1, 1), useImgui: true);
     }
 
@@ -473,27 +536,33 @@ public class UcobReborn
                 ])) return;
         }
         
-        if (sa.GetById(_upm.P1.双塔尼亚_ObjId) is not { } obj) return;
-        if (obj.DataId != 8159) return;
+        var obj = 查找并记录双塔尼亚(sa, requireTargetable: true) ?? 查找并记录双塔尼亚(sa, requireTargetable: false);
+        if (obj == null) return;
 
         sa.TextInfo("即将垂直下落（顺劈）", destroyMs: 1500);
         sa.TTS("即将顺劈");
 
-        var dp = sa.DrawFan(_upm.P1.双塔尼亚_ObjId, 0, 10000, $"GEN_{_upm.当前阶段}_垂直下落范围", 90f.DegToRad(), 0, 11.96f, 0,
+        var dp = sa.DrawFan(obj.GameObjectId, 0, 10000, $"GEN_{_upm.当前阶段}_垂直下落范围", 90f.DegToRad(), 0, 11.96f, 0,
             sa.Data.DefaultDangerColor.WithW(1.5f), draw: false);
         dp.SetOwnerTarget(false);
         sa.Method.SendDraw(DrawModeEnum.Default, DrawTypeEnum.Fan, dp);
     }
     
     [ScriptMethod(name: "P1_垂直下落范围（开场）",
-        eventType: EventTypeEnum.StatusAdd, eventCondition: ["StatusID:627"],
+        eventType: EventTypeEnum.ActionEffect, eventCondition: ["TargetIndex:1"],
         userControl: true)]
     public void P1_垂直下落范围开场(Event ev, ScriptAccessory sa)
     {
-        if (_upm.当前阶段 > 1999) return;
-        
-        if (sa.GetById(ev.TargetId) is not { } obj) return;
-        if (obj.DataId != 8159) return;
+        if (_upm.当前阶段 > 1999 || _upm.P1.开场下压已触发 || ev.ActionId == UcobParamsP1.垂直下落) return;
+
+        if (从事件获取双塔尼亚(ev, sa) is not { } boss) return;
+        lock (_stateLock)
+        {
+            if (_upm.当前阶段 > 1999 || _upm.P1.开场下压已触发) return;
+            _upm.P1.开场下压已触发 = true;
+            _upm.P1.双塔尼亚_ObjId = boss.GameObjectId;
+        }
+
         垂直下落绘图(sa);
     }
 
@@ -2393,36 +2462,94 @@ public class UcobReborn
             _upm.P3.连击撞球截球玩家.Select(x => sa.GetPlayerJobByIndex(x)))}");
     }
 
-    [ScriptMethod(name: "P3E_黑球指路", 
+    [ScriptMethod(name: "P3E_黑球指路",
         eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:9902"],
         userControl: true)]
     public async void P3E_黑球指路(Event ev, ScriptAccessory sa)
     {
-        if (_upm.当前阶段 != 3500) return;
-        if (_upm.P3.连击黑球绘图完成) return;
+        const int 黑球组数 = 3;
+        const int 小队人数 = 8;
 
-        if (!await WaitUntilConditions(
-            conditions:
-            [
-                () => !_upm.P3.连击撞球截球玩家.Contains(-1),
-            ])) return;
-        var ls = _upm.P3.连击撞球截球玩家.ToArray();
-        var myIndex = sa.GetMyIndex();
-        if (!sa.IsValidPartyIndex(myIndex)) return;
-        
-        for (int i = 0; i < 3; i++)
+        try
         {
-            var pidx1 = ls[i];
-            var pidx2 = ls[i + 3];
-            if (!Debugging && myIndex != pidx1 && myIndex != pidx2) continue;
-            sa.DrawGuidance(sa.Data.PartyList[pidx1], _upm.拘束器坐标[i], 
-                0, 5000, $"P3E_{_upm.当前阶段}_黑球指路{pidx1}", sa.Data.DefaultSafeColor);
-            sa.DrawGuidance(sa.Data.PartyList[pidx2], _upm.拘束器坐标[i], 
-                0, 5000, $"P3E_{_upm.当前阶段}_黑球指路{pidx2}准备", sa.Data.DefaultDangerColor);
-            sa.DrawGuidance(sa.Data.PartyList[pidx2], _upm.拘束器坐标[i], 
-                5000, 10000, $"P3E_{_upm.当前阶段}_黑球指路{pidx2}", sa.Data.DefaultSafeColor);
+            var runId = _runId;
+
+            if (_upm.当前阶段 != 3500) return;
+            if (_upm.P3.连击黑球绘图完成) return;
+
+            // 等待黑球分配完成、拘束器坐标完整、小队成员就绪
+            if (!await WaitUntilConditions(
+                conditions:
+                [
+                    () => !_upm.P3.连击撞球截球玩家.Contains(-1),
+                    () => _upm.拘束器坐标.Count == 黑球组数,
+                    () => sa.Data.PartyList.Count == 小队人数,
+                ])) return;
+
+            // 异步等待结束后重新检查战斗状态
+            if (_runId != runId) return;
+            if (_upm.当前阶段 != 3500) return;
+            if (_upm.P3.连击黑球绘图完成) return;
+
+            // 获取本次绘图使用的数据快照
+            var 撞球截球玩家 = _upm.P3.连击撞球截球玩家.ToArray();
+            var 拘束器坐标 = _upm.拘束器坐标.ToArray();
+            var 小队成员 = sa.Data.PartyList.ToArray();
+
+            // 校验数据完整性
+            if (撞球截球玩家.Length != 黑球组数 * 2) return;
+            if (拘束器坐标.Length != 黑球组数) return;
+            if (小队成员.Length != 小队人数) return;
+
+            // 校验全部撞球、截球玩家的队伍索引
+            if (撞球截球玩家.Any(idx => idx < 0 || idx >= 小队成员.Length))
+                return;
+
+            var myIndex = Array.IndexOf(小队成员, sa.Data.Me);
+            if (myIndex < 0) return;
+
+            // 避免多个相同技能事件重复绘图
+            lock (_stateLock)
+            {
+                if (_runId != runId) return;
+                if (_upm.当前阶段 != 3500) return;
+                if (_upm.P3.连击黑球绘图完成) return;
+
+                _upm.P3.连击黑球绘图完成 = true;
+            }
+
+            for (int i = 0; i < 黑球组数; i++)
+            {
+                var 撞球索引 = 撞球截球玩家[i];
+                var 截球索引 = 撞球截球玩家[i + 黑球组数];
+
+                if (!Debugging && myIndex != 撞球索引 && myIndex != 截球索引)
+                    continue;
+
+                var 撞球玩家 = 小队成员[撞球索引];
+                var 截球玩家 = 小队成员[截球索引];
+                var 目标坐标 = 拘束器坐标[i];
+
+                // 撞球玩家立即前往拘束器
+                sa.DrawGuidance(撞球玩家, 目标坐标,
+                    0, 5000, $"P3E_3500_黑球指路{撞球索引}",
+                    sa.Data.DefaultSafeColor);
+
+                // 截球玩家准备
+                sa.DrawGuidance(截球玩家, 目标坐标,
+                    0, 5000, $"P3E_3500_黑球指路{截球索引}准备",
+                    sa.Data.DefaultDangerColor);
+
+                // 五秒后截球玩家前往拘束器
+                sa.DrawGuidance(截球玩家, 目标坐标,
+                    5000, 10000, $"P3E_3500_黑球指路{截球索引}",
+                    sa.Data.DefaultSafeColor);
+            }
         }
-        _upm.P3.连击黑球绘图完成 = true;
+        catch (Exception ex)
+        {
+            sa.DebugMsg($"黑球指路绘图异常：{ex}");
+        }
     }
 
     [ScriptMethod(name: "P3E_大地摇动点名收集",
@@ -2871,10 +2998,15 @@ public class UcobReborn
     public void P4_双Boss中心显示(Event ev, ScriptAccessory sa)
     {
         if (_upm.当前阶段 != 4000) return;
-        sa.DrawCircle(_upm.P1.双塔尼亚_ObjId, 0, Int32.MaxValue, 
-            $"P4_{_upm.当前阶段}_双塔尼亚中心点_内圆", 0.4f, new Vector4(1, 0, 0, 2), useImgui: true);
-        sa.DrawDonut(_upm.P1.双塔尼亚_ObjId, 0, Int32.MaxValue, 
-            $"P4_{_upm.当前阶段}_双塔尼亚中心点_外环", 0.5f, 0.4f, new Vector4(0, 1, 1, 1), useImgui: true);
+        var twin = 查找并记录双塔尼亚(sa, requireTargetable: true) ?? 查找并记录双塔尼亚(sa, requireTargetable: false);
+        var twinId = twin?.GameObjectId ?? _upm.P1.双塔尼亚_ObjId;
+        if (twinId != 0)
+        {
+            sa.DrawCircle(twinId, 0, Int32.MaxValue,
+                $"P4_{_upm.当前阶段}_双塔尼亚中心点_内圆", 0.4f, new Vector4(1, 0, 0, 2), useImgui: true);
+            sa.DrawDonut(twinId, 0, Int32.MaxValue,
+                $"P4_{_upm.当前阶段}_双塔尼亚中心点_外环", 0.5f, 0.4f, new Vector4(0, 1, 1, 1), useImgui: true);
+        }
         sa.DrawCircle(_upm.P2.奈尔_ObjId, 0, Int32.MaxValue, 
             $"P4_{_upm.当前阶段}_奈尔中心点_内圆", 0.4f, new Vector4(1, 0, 0, 2), useImgui: true);
         sa.DrawDonut(_upm.P2.奈尔_ObjId, 0, Int32.MaxValue, 
@@ -3392,6 +3524,8 @@ internal class UcobParamsP1
     public int 技能序号 = 0;
     public List<TwinTaniaSkills> 技能循环轴 = [TwinTaniaSkills.垂直下落, TwinTaniaSkills.旋风, TwinTaniaSkills.死刑];
     public ulong 双塔尼亚_ObjId = 0;
+    public ulong 双塔中心已绘制ObjId = 0;
+    public bool 开场下压已触发 = false;
     public int 液体地狱循环轴判断次数 = 0;
     
     internal const uint 垂直下落 = 9896;
@@ -3406,6 +3540,8 @@ internal class UcobParamsP1
         液体地狱循环轴判断次数 = 0;
         this.获得阶段技能循环轴(0);
         双塔尼亚_ObjId = 0;
+        双塔中心已绘制ObjId = 0;
+        开场下压已触发 = false;
     }
 }
 
