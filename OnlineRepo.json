@@ -244,7 +244,7 @@
     "Repo": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/refs/heads/main/04-StormBlood/UcobReborn/UcobReborn.cs",
     "Note": "0.0.0.6\r\n基于 UCOB [巴哈姆特绝境战] 脚本的重置版。\r\n加了很多很多东西。\r\n原脚本作者：Joshua，Meva，KnightRider，Usami",
-    "UpdateInfo": "0.0.0.6\r\n1. 修复 P3E 黑球指路的索引越界报错\r\n2. 尝试修复双塔尼亚重开后不显示目标圈问题",
+    "UpdateInfo": "0.0.0.6\r\n1. 修复 P3E 黑球指路的索引越界报错\r\n2. 尝试修复双塔尼亚重开后不显示目标圈问题\r\n3. 拆分脚本方便开发",
     "TerritoryIds": [
       733
     ]
