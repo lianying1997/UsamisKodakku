@@ -413,7 +413,8 @@
       <h2>1. 指挥模式配置与头标图例</h2>
       <span class="phase-tag">UserSetting</span>
     </div>
-    <p>开启 <code>CommanderMode</code>（启用指挥模式）后，脚本会在各机制判定瞬间为小队成员自动标点，并在机制判定结束或转阶段时及时清除标点；若同时开启 <code>CommanderLocalMark</code>，所有标点与清标仅在本地可见（测试用）。</p>
+    <p>后台始终求解。开启 <code>CommanderMode</code> 和相应机制的标点方法后才会发标。关闭指挥模式会取消待发请求，并放弃清标。依赖场上头标的指路仍以收到的实际头标为准。</p>
+    <p>录像调试时将 <code>Debugging</code> 设为 <code>true</code>，仅输出模拟分配及清标提示，不会实际标点或清标。</p>
 
     <div class="legend-grid">
       <span class="mk mk-atk">攻1 (Attack1)</span>
@@ -425,12 +426,13 @@
       <span class="mk mk-bind">锁2 (Bind2)</span>
       <span class="mk mk-bind">锁3 (Bind3)</span>
       <span class="mk mk-square">方块 (Square / 替代锁4)</span>
+      <span class="mk mk-square">圆圈 (Circle)</span>
       <span class="mk mk-stop">禁1 (Stop1)</span>
       <span class="mk mk-stop">禁2 (Stop2)</span>
     </div>
 
     <div class="note-box">
-      <strong>设计说明：</strong>FFXIV 客户端内置锁链头标仅支持 <code>锁1</code> / <code>锁2</code> / <code>锁3</code>，无“锁4”。因此在 <strong>P1B 全能之主</strong>、<strong>P2A 索尼</strong> 与 <strong>P5B1 二运八方</strong> 中，第 4 个低优先级顺位统一使用 <code>方块 (Square)</code> 替代（与 <code>P5B1_二运_获取八方头标</code> 兼容）。
+      <strong>设计说明：</strong>FFXIV 客户端内置锁链头标仅支持 <code>锁1</code> / <code>锁2</code> / <code>锁3</code>，无“锁4”。因此在 <strong>P1B 全能之主</strong>和 <strong>P2A 索尼</strong> 中用方块替代锁4。<strong>P5B1 二运八方</strong> 使用圆圈标记攻击1的索尼搭档。
     </div>
   </section>
 
@@ -440,7 +442,8 @@
       <h2>2. 全局自动清标时机总表</h2>
       <span class="clear-tag">避免残余头标干扰后续战斗</span>
     </div>
-    <p>每个机制除了在<strong>判定完毕</strong>时立即清标外，还为下一个阶段的开场读条配置了<strong>兜底清标</strong>；团灭/重置脚本时 <code>Init()</code> 也会调用 <code>CommanderMarkClear</code>。</p>
+    <p>仅当本脚本在该机制发过标、队伍顺序未变且仍在指挥时，结算、转阶段或重置才会清标。清标命令会影响全队，请避免两名指挥在同一机制中途交替发标。</p>
+    <p>P1A 和 P1B 收齐四组麻将后立即求解。首次有效事件 150ms 后仅补查缺失的 Buff。</p>
     <table>
       <thead>
         <tr>
@@ -457,26 +460,26 @@
           <td><code>1.1</code></td>
           <td><code>StatusAdd: 3004|3005|3006|3451</code>（第 1 轮）<br><code>ActionEffect: 31496|31497</code>（第 2~4 轮切换）</td>
           <td>第 4 轮 <code>ActionEffect: 31496|31497</code> 判定完毕立即清标</td>
-          <td>P1B 或 P2 开场 <code>31552</code></td>
+          <td>P1B 开场 <code>31499</code></td>
         </tr>
         <tr>
           <td><strong>P1B 全能之主</strong></td>
           <td><code>1.2</code></td>
           <td><code>StatusAdd: 3004|3005|3006|3451</code></td>
-          <td>第 5 次扩散波动炮 <code>ActionEffect: 31504</code> 完毕清标</td>
+          <td>首次散开点名 <code>TargetIcon: 0017</code> 时清标</td>
           <td>P2 防火墙读条 <code>StartCasting: 31552</code></td>
         </tr>
         <tr>
           <td><strong>P2A 索尼</strong></td>
           <td><code>2.1</code></td>
           <td><code>TargetIcon: 01A0~01A3</code> 集齐 8 人 + 远近线判定</td>
-          <td>大眼睛激光 <code>ActionEffect: 31521</code> 后覆盖为 44 分摊（或直接清空）</td>
+          <td>保留索尼头标至分摊结束，同侧点名时仅交换一对头标</td>
           <td>P2A 结束 / P2B 开场</td>
         </tr>
         <tr>
           <td><strong>P2A 44 分摊</strong></td>
           <td><code>2.1/2.15</code></td>
-          <td><code>ActionEffect: 31521</code> + 2 个 <code>TargetIcon: 0064</code>（不换位则清标后不标）</td>
+          <td>眼睛出现、索尼发标完成且收齐两个 <code>0064</code> 点名（漏收眼睛事件时由 <code>31521</code> 兜底）</td>
           <td>男人分摊钢铁 <code>ActionEffect: 31526</code> 完毕清标</td>
           <td>P2B 刀光剑舞 <code>StartCasting: 31544</code></td>
         </tr>
@@ -504,30 +507,30 @@
         <tr>
           <td><strong>P5A1 一运 + 一传</strong></td>
           <td><code>5.1/5.15</code></td>
-          <td><code>Tether: 00C9</code>（延迟 200ms 标远线攻/锁1-2）</td>
+          <td><code>Tether: 00C8</code> 收齐两对近线后等待 200ms，读取近、远世界</td>
           <td>一传蟑螂左右刀 <code>ActionEffect: 31636|31637</code> 完毕清标</td>
           <td>P5B1 二运 <code>StartCasting: 32788</code></td>
         </tr>
         <tr>
           <td><strong>P5B1 二运八方</strong></td>
           <td><code>5.2/5.21</code></td>
-          <td><code>TargetIcon: 01A0~01A3</code> 集齐 8 人</td>
+          <td><code>TargetIcon: 01A0~01A3</code> 集齐 8 人，并收齐 6 个 <code>00F4</code> 点名</td>
           <td>八方波动炮 <code>ActionEffect: 31603</code> 完毕立即清标</td>
-          <td>P5B2 二传标点前也会自动清标</td>
+          <td><code>31603</code> 结算时仅清本轮八方标记</td>
         </tr>
         <tr>
           <td><strong>P5B2 二传</strong></td>
           <td><code>5.25</code></td>
-          <td><code>StatusAdd: 3442|3443</code>（延迟 150ms）</td>
+          <td><code>ActionEffect: 31492|31493</code> 踩塔判定</td>
           <td>二传狂暴/分摊 <code>ActionEffect: 31625|33040</code> 完毕清标</td>
           <td>P5C1 三运 <code>StartCasting: 32789</code></td>
         </tr>
         <tr>
           <td><strong>P5C2 三传</strong></td>
           <td><code>5.35</code></td>
-          <td><code>StartCasting: 31638|31639</code></td>
+          <td><code>ActionEffect: 31607|31608</code> 组合技结束 2 秒后</td>
           <td>欧米茄半场刀 <code>ActionEffect: 31638|31639</code> 完毕清标</td>
-          <td>四传标点前也会自动清标</td>
+          <td><code>31638|31639</code> 结算时仅清本轮三传标记</td>
         </tr>
         <tr>
           <td><strong>P5C3 四传</strong></td>
@@ -593,7 +596,7 @@
       <h2>4. P1B 全能之主（分组起跑标点）</h2>
       <div>
         <span class="phase-tag">阶段 1.2</span>
-        <span class="clear-tag">第 5 次 31504 结束后清标</span>
+        <span class="clear-tag">首组 0017 点名时清标</span>
       </div>
     </div>
     <div class="prio-bar">
@@ -638,7 +641,7 @@
           <tbody id="p1bTableBody"></tbody>
         </table>
         <div class="note-box safe">
-          全能之主后半第 5 次扩散波动炮（<code>ActionEffect: 31504</code>）结束时自动删除全部头标；若输出极高在读条前转 P2，则由 <code>StartCasting: 31552</code> 兜底清除。
+          全能之主后半首次散开点名（<code>TargetIcon: 0017</code>）时清标。若提前转 P2，则由 <code>StartCasting: 31552</code> 兜底清除。
         </div>
       </div>
     </div>
@@ -685,10 +688,12 @@
 
         <h3>后半：44 分摊换位模拟器（点击选择 2 名分摊点名 <code>0064</code>）</h3>
         <div class="controls">
-          <button class="btn" id="p2aPresetSplit" type="button">预设：左右各1（不标）</button>
+          <button class="btn" id="p2aPresetSplit" type="button">预设：左右各1（保留原标）</button>
           <button class="btn" id="p2aPresetBothLeft" type="button">预设：双左（需换位）</button>
           <button class="btn" id="p2aPresetBothRight" type="button">预设：双右（需换位）</button>
         </div>
+        <p>以眼睛为上。两人同侧时，靠下的点名者与同图形搭档互换原标，其余六人保留原标。左右各一人时，八人都保留原标。</p>
+        <p>场地图显示换位前的位置和头标，虚线连接换位搭档。下方卡片显示换位后的头标。</p>
         <div class="roster-grid" id="p2aRoster"></div>
         <div class="status-banner" id="p2aSwapBanner"></div>
       </div>
@@ -858,7 +863,7 @@
     if (label.startsWith("攻")) return `<span class="mk mk-atk">${label}</span>`;
     if (label.startsWith("锁")) return `<span class="mk mk-bind">${label}</span>`;
     if (label.startsWith("禁")) return `<span class="mk mk-stop">${label}</span>`;
-    if (label === "方块") return `<span class="mk mk-square">方块</span>`;
+    if (label === "方块" || label === "圆圈") return `<span class="mk mk-square">${label}</span>`;
     return `<span class="mk mk-none">${label}</span>`;
   }
 
@@ -872,7 +877,7 @@
     if (label.startsWith("攻")) return "#e85d4a";
     if (label.startsWith("锁")) return "#58a6ff";
     if (label.startsWith("禁")) return "#f0883e";
-    if (label === "方块") return "#b392f0";
+    if (label === "方块" || label === "圆圈") return "#b392f0";
     return "#6e7681";
   }
 
@@ -997,7 +1002,7 @@
     tbody.innerHTML = rows;
 
     if (p1aRound > 4) {
-      banner.innerHTML = `<strong>第 4 轮判定完毕：</strong>触发 <code>CommanderMarkClear(sa)</code>，清除所有头标，随后进入 P1B 全能之主。`;
+      banner.innerHTML = `<strong>第 4 轮判定完毕：</strong>若本轮由本脚本发标，则清除头标，随后进入 P1B 全能之主。`;
       svg.innerHTML = svgArenaBase(cx, cy, r) +
         `<text x="${cx}" y="${cy + 46}" text-anchor="middle" font-size="13" font-weight="700" fill="#3fb950">P1A 结束 · 已自动清标</text>`;
       return;
@@ -1213,7 +1218,7 @@
       const swapToRight = leftOrder[partnerSlot];
       return { needSwap: true, reason: "2 个分摊点名同在右组（低优先级侧）", swapToLeft, swapToRight };
     }
-    return { needSwap: false, reason: "分摊点名左右各 1 人，无需换位（清标后保持无标）", swapToLeft: -1, swapToRight: -1 };
+    return { needSwap: false, reason: "分摊点名左右各 1 人，无需换位（保留全部原标）", swapToLeft: -1, swapToRight: -1 };
   }
 
   function renderP2A() {
@@ -1230,13 +1235,15 @@
     const rosterEl = document.getElementById("p2aRoster");
     const allInOrder = [...leftOrder.map((idx, i) => ({ idx, side: "左", slot: i + 1, sonyMark: leftMarks[i] })),
                         ...rightOrder.map((idx, i) => ({ idx, side: "右", slot: i + 1, sonyMark: rightMarks[i] }))];
+    const afterMarks = new Map(allInOrder.map(item => [item.idx, item.sonyMark]));
+    if (swap.needSwap) {
+      const leftMark = afterMarks.get(swap.swapToRight);
+      afterMarks.set(swap.swapToRight, afterMarks.get(swap.swapToLeft));
+      afterMarks.set(swap.swapToLeft, leftMark);
+    }
     rosterEl.innerHTML = allInOrder.map(item => {
       const isStack = p2aStackTargets.includes(item.idx);
-      let afterMark = "";
-      if (swap.needSwap) {
-        if (item.idx === swap.swapToLeft) afterMark = "攻1";
-        else if (item.idx === swap.swapToRight) afterMark = "锁1";
-      }
+      const afterMark = afterMarks.get(item.idx);
       return `<button type="button" class="player-btn ${isStack ? "selected" : ""}" data-p2a-idx="${item.idx}">
         <div>${roleBadge(item.idx)} ${isStack ? "<strong>[分摊]</strong>" : ""}</div>
         <div style="font-size:0.75rem;color:var(--text-muted);">${item.side}${item.slot} · ${markBadge(item.sonyMark)}</div>
@@ -1248,8 +1255,8 @@
     const banner = document.getElementById("p2aSwapBanner");
     if (swap.needSwap) {
       banner.innerHTML = `<strong>44 分摊判定：${swap.reason}</strong><br>
-        换到左边：${roleBadge(swap.swapToLeft)} → ${markBadge("攻1")} &nbsp;|&nbsp;
-        换到右边/下边：${roleBadge(swap.swapToRight)} → ${markBadge("锁1")}`;
+        换到左边：${roleBadge(swap.swapToLeft)} → ${markBadge(afterMarks.get(swap.swapToLeft))} &nbsp;|&nbsp;
+        换到右边：${roleBadge(swap.swapToRight)} → ${markBadge(afterMarks.get(swap.swapToRight))}`;
     } else {
       banner.innerHTML = `<strong>44 分摊判定：</strong>${swap.reason}`;
     }
@@ -1526,20 +1533,51 @@
 
   function randomizeP5() {
     const pool = shuffled([0, 1, 2, 3, 4, 5, 6, 7]);
+    const byIndex = (a, b) => a - b;
+    const pairs = [0, 2].map(i => pool.slice(i, i + 2).sort(byIndex)).sort((a, b) => a[0] - b[0]);
+    const free = pool.slice(4, 6).sort(byIndex);
     p5Data = {
-      p5a1: {
-        near: pool.slice(0, 4).sort((a, b) => a - b),
-        farA: [pool[4], pool[5]].sort((a, b) => a - b),
-        farB: [pool[6], pool[7]].sort((a, b) => a - b)
-      },
-      p5b1: [0, 1, 2, 3].map(i => [pool[i * 2], pool[i * 2 + 1]].sort((a, b) => a - b)),
-      p5b2: { near: pool[0], dist: pool[1], others: pool.slice(2).sort((a, b) => a - b) },
-      p5c2: { near1: pool[0], dist1: pool[1], others: pool.slice(2).sort((a, b) => a - b) },
-      p5c3: { near2: pool[0], dist2: pool[1], others: pool.slice(2).sort((a, b) => a - b) }
+      p5a1: { near: pairs.flat(), farA: pool.slice(4, 6), farB: pool.slice(6) },
+      p5b1: [[free[0], pool[6]], ...pairs, [pool[7], free[1]]],
+      worlds: {}
     };
-    if (p5Data.p5a1.farA[0] > p5Data.p5a1.farB[0]) {
-      [p5Data.p5a1.farA, p5Data.p5a1.farB] = [p5Data.p5a1.farB, p5Data.p5a1.farA];
+    // 一传后，两个无标搭档为 0 层，其他六人为 1 层。
+    let energy = ROLES.map(({ idx }) => [pool[5], pool[7]].includes(idx) ? 0 : 1);
+    const sigma = shuffled(pool);
+    const omega = shuffled(pool);
+    const rounds = [
+      ["p5b2", sigma[0], sigma[1], []],
+      ["p5c2", omega[0], omega[1], omega.slice(2, 4)],
+      ["p5c3", omega[2], omega[3], []]
+    ];
+    for (const [tab, dist, near, second] of rounds) {
+      const candidates = pool.filter(i => i !== dist && i !== near).sort(byIndex);
+      const priority = i => energy[i] * 100 + (second.includes(i) ? 10 : 0);
+      const idle = candidates.slice().sort((a, b) => priority(b) - priority(a) || a - b)
+        .slice(0, 2).sort(byIndex);
+      const receivers = candidates.filter(i => !idle.includes(i));
+      p5Data.worlds[tab] = { dist, near, second, energy, idle, receivers };
+      energy = energy.map((n, i) => idle.includes(i) ? n : n + 1);
     }
+  }
+
+  function worldPlayers(d, idleRole) {
+    return [
+      ...d.receivers.map((idx, i) => ({ idx, rank: i, mark: "攻" + (i + 1), sub: "" })),
+      { idx: d.dist, rank: 4, mark: "锁1", sub: "远世界" },
+      { idx: d.near, rank: 5, mark: "锁2", sub: "近世界" },
+      ...d.idle.map((idx, i) => ({ idx, rank: i + 6, mark: "禁" + (i + 1), sub: idleRole }))
+    ];
+  }
+
+  function worldTable(players, d) {
+    return `
+      <p>按潜能量从高到低选出两名停传者。${d.second.length ? "同层时二麻优先，再按队伍顺序选人。" : "同层时按队伍顺序选人。"}</p>
+      <p><strong>编号只看队伍顺序</strong>（MT → ST → H1 → H2 → D1 → D2 → D3 → D4）。停传两人依次拿禁1、禁2，剩余四人依次拿攻1～4，潜能量不影响编号。</p>
+      <table>
+        <thead><tr><th>职责</th><th>头标</th><th>示例成员</th><th>传前潜能量</th></tr></thead>
+        <tbody>${players.map(p => `<tr><td>${p.sub || "接传"}</td><td>${markBadge(p.mark)}</td><td>${roleBadge(p.idx)}${d.second.includes(p.idx) ? " · 二麻" : ""}</td><td>${d.energy[p.idx]} 层</td></tr>`).join("")}</tbody>
+      </table>`;
   }
 
   function renderP5SubControls() {
@@ -1561,7 +1599,7 @@
         <button class="btn ${!p5b2Cw ? "active" : ""}" id="p5b2CcwBtn" type="button">圆环逆时针</button>
       `;
     }
-    ctrl.innerHTML = `<button class="btn" id="p5RandomBtn" type="button">重新随机本子阶段</button>${extraBtns}`;
+    ctrl.innerHTML = `<button class="btn" id="p5RandomBtn" type="button">重新随机 P5</button>${extraBtns}`;
     document.getElementById("p5RandomBtn").addEventListener("click", () => { randomizeP5(); renderP5(); });
     if (p5Tab === "p5a2") {
       document.getElementById("p5a2RightBtn").addEventListener("click", () => { p5a2Right = true; renderP5(); });
@@ -1588,13 +1626,14 @@
       const atk = ["攻1", "攻2", "攻3", "攻4"];
       box.innerHTML = `
         <h3 style="margin-top:0;">P5A1 一运（阶段 5.1 · 相对北=光头，相对南=蟑螂）</h3>
+        <p>每对近线内部按队伍顺序排列，再比较两对中排在前面的成员。较早的一对拿攻1、攻2，另一对拿攻3、攻4。D3 与其他人遵循相同规则。</p>
         <p><strong>半区分配：</strong>远线 4 人在<strong>光头半区</strong>（相对北），近线 4 人在<strong>蟑螂半区</strong>（相对南）；标点后由 P5A2 一传沿用至 <code>ActionEffect: 31636|31637</code> 清标。</p>
         <table>
           <thead><tr><th>组别</th><th>头标</th><th>说明与待命位置（<code>CalcWaitPoint</code>）</th></tr></thead>
           <tbody>
             <tr><td>近线内/外侧（蟑螂半区）</td><td>${atk.map(markBadge).join(" ")}</td><td>${d.near.map(roleBadge).join(" ")}：攻1/2 靠内，攻3/4 靠外</td></tr>
-            <tr><td>远线第 1 对（光头半区内侧）</td><td>${markBadge("锁1")} + 无标</td><td>${roleBadge(d.farA[0])}（锁1），搭档 ${roleBadge(d.farA[1])} 留空</td></tr>
-            <tr><td>远线第 2 对（光头半区外侧）</td><td>${markBadge("锁2")} + 无标</td><td>${roleBadge(d.farB[0])}（锁2），搭档 ${roleBadge(d.farB[1])} 留空</td></tr>
+            <tr><td>远世界所在远线（光头半区内侧）</td><td>${markBadge("锁1")} + 无标</td><td>${roleBadge(d.farA[0])}（锁1），搭档 ${roleBadge(d.farA[1])} 留空</td></tr>
+            <tr><td>近世界所在远线（光头半区外侧）</td><td>${markBadge("锁2")} + 无标</td><td>${roleBadge(d.farB[0])}（锁2），搭档 ${roleBadge(d.farB[1])} 留空</td></tr>
           </tbody>
         </table>`;
       let inner = `
@@ -1661,26 +1700,18 @@
       svg.innerHTML = svgRelativeArenaBase(cx, cy, r, "相对北：光头", "相对南：蟑螂") + inner;
     } else if (p5Tab === "p5b1") {
       const d = p5Data.p5b1;
-      const high = ["攻1", "攻2", "攻3", "攻4"];
-      const low = ["锁1", "锁2", "锁3", "方块"];
-      const names = ["圆(416)", "三角(417)", "方块(418)", "叉(419)"];
+      const opposite = ["圆圈", "锁3", "锁2", "锁1"];
       box.innerHTML = `
         <h3 style="margin-top:0;">P5B1 二运八方索尼（阶段 5.2 · 相对北=男人）</h3>
-        <p><strong>清标时机：</strong>八方波动炮 <code>ActionEffect: 31603</code> 判定完毕立即清标（与 <code>TopReborn.P5B.cs</code> 八方站位一致）。</p>
+        <p>收齐 8 个索尼图标和 6 个 00F4 点名后，两名未点名者按队伍顺序拿攻1、锁1，搭档分别拿圆圈、攻4。剩余两对按队伍顺序取人，先取的一对拿攻2、锁3，另一对拿攻3、锁2。同图形搭档站在对面，远近线只改变站位半径。</p>
+        <p><strong>清标时机：</strong>八方波动炮 <code>ActionEffect: 31603</code> 判定完毕立即清标。</p>
         <table>
-          <thead><tr><th>索尼图形</th><th>高优先级</th><th>标点</th><th>低优先级</th><th>标点</th></tr></thead>
-          <tbody>${d.map((p, i) => `<tr><td>${names[i]}</td><td>${roleBadge(p[0])}</td><td>${markBadge(high[i])}</td><td>${roleBadge(p[1])}</td><td>${markBadge(low[i])}</td></tr>`).join("")}</tbody>
+          <thead><tr><th>索尼搭档</th><th>攻击标</th><th>对面头标</th></tr></thead>
+          <tbody>${d.map(([a, b], i) => `<tr><td>第 ${i + 1} 对</td><td>${markBadge("攻" + (i + 1))} ${roleBadge(a)}</td><td>${markBadge(opposite[i])} ${roleBadge(b)}</td></tr>`).join("")}</tbody>
         </table>`;
-      // Rank 0..7 in TopReborn.P5B.cs: 攻1,攻2,攻3,攻4,方块,锁3,锁2,锁1
       const ordered = [
-        { idx: d[0][0], mark: "攻1", sub: "圆高" },
-        { idx: d[1][0], mark: "攻2", sub: "角高" },
-        { idx: d[2][0], mark: "攻3", sub: "方高" },
-        { idx: d[3][0], mark: "攻4", sub: "叉高" },
-        { idx: d[3][1], mark: "方块", sub: "叉低" },
-        { idx: d[2][1], mark: "锁3", sub: "方低" },
-        { idx: d[1][1], mark: "锁2", sub: "角低" },
-        { idx: d[0][1], mark: "锁1", sub: "圆低" }
+        ...d.map(([idx], i) => ({ idx, mark: "攻" + (i + 1), sub: i === 0 ? "无点名" : "" })),
+        ...d.map(([, idx], i) => ({ idx, mark: opposite[i], sub: i === 3 ? "无点名" : "" }))
       ];
       const manPt = worldToSvg(100, 80, cx, cy, r);
       let inner = `<circle cx="${manPt[0]}" cy="${manPt[1]}" r="8" fill="#58a6ff"/><text x="${manPt[0]}" y="${manPt[1] + 18}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#58a6ff">男人</text>`;
@@ -1696,27 +1727,17 @@
       });
       svg.innerHTML = svgRelativeArenaBase(cx, cy, r, `相对北：男人（${p5b1Remote ? "远线" : "近线"}）`, "") + inner;
     } else if (p5Tab === "p5b2") {
-      const d = p5Data.p5b2;
-      const marks = ["攻1", "攻2", "攻3", "攻4", "锁1", "锁2"];
+      const all = worldPlayers(p5Data.worlds[p5Tab], "停传");
       box.innerHTML = `
         <h3 style="margin-top:0;">P5B2 二传（阶段 5.25 · 相对北=女人）</h3>
         <p><strong>清标时机：</strong><code>ActionEffect: 31625|33040</code> 判定完毕清标（兜底：三运 <code>32789</code>）。</p>
-        <table>
-          <thead><tr><th>角色分类</th><th>头标</th><th>示例成员</th></tr></thead>
-          <tbody>
-            <tr><td>非世界 6 人（按潜能量升序、职能升序）</td><td>${marks.map(markBadge).join(" ")}</td><td>${d.others.map(roleBadge).join(" ")}</td></tr>
-            <tr><td>近世界 (<code>3442</code>)</td><td>${markBadge("禁1")}</td><td>${roleBadge(d.near)}</td></tr>
-            <tr><td>远世界 (<code>3443</code>)</td><td>${markBadge("禁2")}</td><td>${roleBadge(d.dist)}</td></tr>
-          </tbody>
-        </table>`;
+        <p>本轮远世界拿锁1，近世界拿锁2。其余六人都参与停传排序，包括 D3、D4。</p>
+        ${worldTable(all, p5Data.worlds[p5Tab])}`;
       // TopReborn.P5B.cs:409-423（以女人在南为基准 -> rot180 转到女人在相对北）
       const basePts = [
         [80.5, 100], [119.5, 100], [98, 89], [94.74, 81.74],
         [110, 100], [105.26, 81.74], [111.34, 116.22], [88.66, 116.22]
       ];
-      const all = [...d.others.map((idx, i) => ({ idx, rank: i, mark: marks[i], sub: "" })),
-                   { idx: d.near, rank: 6, mark: "禁1", sub: "近世界" },
-                   { idx: d.dist, rank: 7, mark: "禁2", sub: "远世界" }];
       const womanPt = worldToSvg(100, 80, cx, cy, r);
       let inner = `<circle cx="${womanPt[0]}" cy="${womanPt[1]}" r="8" fill="#b392f0"/><text x="${womanPt[0]}" y="${womanPt[1] + 18}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#b392f0">女人</text>`;
       all.forEach(item => {
@@ -1728,28 +1749,16 @@
       });
       svg.innerHTML = svgRelativeArenaBase(cx, cy, r, `相对北：女人（${p5b2Cw ? "顺时针" : "逆时针"}）`, "") + inner;
     } else if (p5Tab === "p5c2") {
-      const d = p5Data.p5c2;
-      const marks = ["攻3", "攻4", "锁1", "锁2", "禁1", "禁2"];
+      const all = worldPlayers(p5Data.worlds[p5Tab], "吃扫描");
       box.innerHTML = `
         <h3 style="margin-top:0;">P5C2 三传（阶段 5.35 · 相对北=欧米茄扫描侧）</h3>
         <p><strong>清标时机：</strong>欧米茄半场刀 <code>ActionEffect: 31638|31639</code> 完毕清标。</p>
-        <table>
-          <thead><tr><th>角色分类</th><th>头标</th><th>示例成员</th></tr></thead>
-          <tbody>
-            <tr><td>一传近世界 (<code>3442 + 3004</code>)</td><td>${markBadge("攻1")}</td><td>${roleBadge(d.near1)}</td></tr>
-            <tr><td>一传远世界 (<code>3443 + 3004</code>)</td><td>${markBadge("攻2")}</td><td>${roleBadge(d.dist1)}</td></tr>
-            <tr><td>其余 6 人（按潜能量升序，禁1/禁2 在相对北扫描侧）</td><td>${marks.map(markBadge).join(" ")}</td><td>${d.others.map(roleBadge).join(" ")}</td></tr>
-          </tbody>
-        </table>`;
+        <p>一麻远世界拿锁1，近世界拿锁2。两名停传者在扫描侧吃扫描。</p>
+        ${worldTable(all, p5Data.worlds[p5Tab])}`;
       // TopReborn.P5C.cs:327-334（以欧米茄打相对北半场为基准）
       const basePts = [
         [80.5, 100.5], [119.5, 100.5], [102, 111], [105.26, 118.26],
         [90, 100.5], [94.74, 118.26], [90.8, 90.8], [109.2, 90.8]
-      ];
-      const all = [
-        { idx: d.near1, rank: 0, mark: "攻1", sub: "一传近" },
-        { idx: d.dist1, rank: 1, mark: "攻2", sub: "一传远" },
-        ...d.others.map((idx, i) => ({ idx, rank: 2 + i, mark: marks[i], sub: i >= 4 ? "安全侧" : "" }))
       ];
       let inner = `<path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} Z" fill="rgba(248,81,73,0.14)"/>`;
       all.forEach(item => {
@@ -1759,28 +1768,16 @@
       });
       svg.innerHTML = svgRelativeArenaBase(cx, cy, r, "相对北：欧米茄扫描半场", "相对南：安全半场") + inner;
     } else {
-      const d = p5Data.p5c3;
-      const marks = ["攻3", "攻4", "锁1", "锁2", "禁1", "禁2"];
+      const all = worldPlayers(p5Data.worlds[p5Tab], "接蟑螂线");
       box.innerHTML = `
         <h3 style="margin-top:0;">P5C3 四传（阶段 5.38 · 相对北=蟑螂接线侧）</h3>
         <p><strong>清标时机：</strong>蟑螂技能 <code>ActionEffect: 32374</code> 完毕清标（兜底：P6 <code>31649</code>）。</p>
-        <table>
-          <thead><tr><th>角色分类</th><th>头标</th><th>示例成员</th></tr></thead>
-          <tbody>
-            <tr><td>二传近世界 (<code>3442 + 3005</code>)</td><td>${markBadge("攻1")}</td><td>${roleBadge(d.near2)}</td></tr>
-            <tr><td>二传远世界 (<code>3443 + 3005</code>)</td><td>${markBadge("攻2")}</td><td>${roleBadge(d.dist2)}</td></tr>
-            <tr><td>其余 6 人（3 层潜能量排后标禁1/禁2 在相对北接蟑螂线）</td><td>${marks.map(markBadge).join(" ")}</td><td>${d.others.map(roleBadge).join(" ")}</td></tr>
-          </tbody>
-        </table>`;
+        <p>二麻远世界拿锁1，近世界拿锁2。两名停传者接蟑螂线。</p>
+        ${worldTable(all, p5Data.worlds[p5Tab])}`;
       // TopReborn.P5C.cs:423-430（以蟑螂在南为基准 -> rot180 转到蟑螂在相对北）
       const basePts = [
         [119.5, 100], [80.5, 100], [98, 89], [94.74, 81.74],
         [110, 100], [105.26, 81.74], [110.3, 116.5], [89.7, 116.5]
-      ];
-      const all = [
-        { idx: d.near2, rank: 0, mark: "攻1", sub: "二传近" },
-        { idx: d.dist2, rank: 1, mark: "攻2", sub: "二传远" },
-        ...d.others.map((idx, i) => ({ idx, rank: 2 + i, mark: marks[i], sub: i >= 4 ? "接蟑螂线" : "" }))
       ];
       const beetlePt = worldToSvg(100, 80, cx, cy, r);
       const stop1Pt = worldToSvg(...rot180(...basePts[6]), cx, cy, r);

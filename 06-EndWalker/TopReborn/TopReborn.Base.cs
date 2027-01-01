@@ -37,12 +37,12 @@ public partial class TopReborn
     const string UpdateInfo =
         $"""
          {Version}
-         1. 拆分脚本，调整部分绘图为 Vfx
-         2. 增加 Boss 透明化功能
+         1. 增加指挥模式。
+         2. 调整了一下开关功能逻辑，现在关掉部分脚本功能也不会影响后续功能了。
          """;
 
     private const string Name = "绝欧精装 Reborn";
-    private const string Version = "0.0.0.21";
+    private const string Version = "0.0.0.22";
     private const string DebugVersion = "a";
 
     public const bool Debugging = false;
@@ -67,12 +67,11 @@ public partial class TopReborn
             _runId++;
             _top = new RuntimeParams();
             _pd.Init("初始化");
-            ResetCommanderState();
+            ResetCommanderState(sa);
         }
         DrawTools.ResetLifecycle();
         ResetSupportUnitVisibility(sa);
         sa.Method.RemoveDraw(".*");
-        CommanderMarkClear(sa);
         sa.Method.ClearFrameworkUpdateAction(this);
         sa.DebugMsg($"脚本 {Name} v{Version}{DebugVersion} 完成初始化，_runId {_runId}");
     }
@@ -144,6 +143,7 @@ internal class PriorityEntry
     public int Key { get; init; }
     public string Name { get; set; } = "";
     public int Value { get; set; }
+    public int MarkerPriority { get; set; }
 }
 
 internal class PriorityDict
@@ -185,6 +185,7 @@ internal class PriorityDict
             }
             entry.Name = resolvedNames[i];
             entry.Value = 0;
+            entry.MarkerPriority = 0;
         }
 
         Title = title;
@@ -217,6 +218,123 @@ internal class PriorityDict
     public List<PriorityEntry> SelectHighestEntries(int count)
         => SelectEntries(0, count, true);
 
+    // 实标和本地预案分开。保留职能、连线等已有权重，同一标记转给别人时撤销旧权重。
+    public enum MarkerScheme
+    {
+        Standard, // 标准（攻击1~4，锁链1~2，禁止1~2）
+        Monitor,  // 小电视（攻击1~5，锁链1~3）
+        Delta,    // P5 一运（攻击1~4，锁链1~2）
+        Sigma     // P5 二运八方（攻击1~4，方块/圆圈，锁链3~1）
+    }
+
+    private static int GetMarkerWeight(MarkerScheme scheme, uint mark)
+    {
+        if (mark >= 1 && mark <= 4)
+        {
+            return (int)mark * 10;
+        }
+
+        switch (scheme)
+        {
+            case MarkerScheme.Monitor:
+                return mark switch
+                {
+                    0x05 => 50,  // 攻击5
+                    0x06 => 110, // 锁链1
+                    0x07 => 120, // 锁链2
+                    0x08 => 130, // 锁链3
+                    _ => 0
+                };
+            case MarkerScheme.Delta:
+                return mark switch
+                {
+                    0x06 => 100, // 锁链1
+                    0x07 => 200, // 锁链2
+                    _ => 0
+                };
+            case MarkerScheme.Sigma:
+                return mark switch
+                {
+                    0x06 => 80, // 锁链1
+                    0x07 => 70, // 锁链2
+                    0x08 => 60, // 锁链3
+                    0x11 => 50, // 方块
+                    0x12 => 50, // 圆圈
+                    _ => 0
+                };
+            case MarkerScheme.Standard:
+                return mark switch
+                {
+                    0x06 => 100, // 锁链1
+                    0x07 => 110, // 锁链2
+                    0x09 => 200, // 禁止1
+                    0x10 => 210, // 禁止2
+                    _ => 0
+                };
+            default:
+                return 0;
+        }
+    }
+
+    public bool RecordMarker(int key, uint mark, MarkerScheme scheme = MarkerScheme.Standard)
+    {
+        int required = scheme == MarkerScheme.Delta ? 6 : 8;
+        if (!_entries.TryGetValue(key, out var target) || ActionCount >= required)
+        {
+            return false;
+        }
+
+        int weight = GetMarkerWeight(scheme, mark);
+        if (weight == 0 || target.MarkerPriority == weight)
+        {
+            return false;
+        }
+
+        foreach (var entry in _entries.Values)
+        {
+            if (entry.MarkerPriority != weight)
+            {
+                continue;
+            }
+            entry.Value -= weight;
+            entry.MarkerPriority = 0;
+            ActionCount--;
+            break;
+        }
+
+        if (target.MarkerPriority == 0)
+        {
+            ActionCount++;
+        }
+
+        target.Value += weight - target.MarkerPriority;
+        target.MarkerPriority = weight;
+        return ActionCount == required;
+    }
+
+    // 八人队一次生成完整名次，按 Value 排序，同值按 Key 升序，不缓存可变条目。
+    public int[] RankedKeys()
+    {
+        int[] keys = new int[_entries.Count];
+        int count = 0;
+        foreach (var entry in _entries.Values)
+        {
+            int j = count++;
+            while (j > 0)
+            {
+                var prev = _entries[keys[j - 1]];
+                if (prev.Value < entry.Value || (prev.Value == entry.Value && prev.Key < entry.Key))
+                {
+                    break;
+                }
+                keys[j] = prev.Key;
+                j--;
+            }
+            keys[j] = entry.Key;
+        }
+        return keys;
+    }
+
     private IOrderedEnumerable<PriorityEntry> Ordered(bool descending)
     {
         var entries = Entries.Values;
@@ -248,8 +366,30 @@ internal class PriorityDict
         if (!Entries.ContainsKey(key))
             throw new ArgumentOutOfRangeException(nameof(key));
 
-        return Ordered(descending).ToList()
-            .FindIndex(entry => entry.Key == key);
+        var value = _entries[key].Value;
+        int rank = 0;
+        foreach (var entry in _entries.Values)
+        {
+            bool isAhead;
+            if (entry.Value == value)
+            {
+                isAhead = entry.Key < key;
+            }
+            else if (descending)
+            {
+                isAhead = entry.Value > value;
+            }
+            else
+            {
+                isAhead = entry.Value < value;
+            }
+
+            if (isAhead)
+            {
+                rank++;
+            }
+        }
+        return rank;
     }
 
     /// <summary>
@@ -338,9 +478,30 @@ internal static class EventExtensions
         return ParseHexId(ev["Id"], out var id) ? id : 0;
     }
 
-    public static uint Index(this Event ev)
+    // EnvControl 的 Flag 事件用十进制，DirectorId 事件用 X8。眼睛仅有 1～8 八个方位。
+    public static bool TryGetEyeRegion(this Event ev, out int region)
     {
-        return JsonConvert.DeserializeObject<uint>(ev["Index"]);
+        region = -1;
+        var raw = ev["Index"];
+        if (string.IsNullOrEmpty(raw))
+        {
+            return false;
+        }
+
+        var style = raw.Length == 8
+            ? System.Globalization.NumberStyles.AllowHexSpecifier
+            : System.Globalization.NumberStyles.None;
+        if (!uint.TryParse(raw, style, System.Globalization.CultureInfo.InvariantCulture, out var index))
+        {
+            return false;
+        }
+        if (index < 1 || index > 8)
+        {
+            return false;
+        }
+
+        region = (int)index - 1;
+        return true;
     }
 
     public static uint DurationMilliseconds(this Event ev)
@@ -549,8 +710,9 @@ internal static class MathTools
     /// <returns></returns>
     public static float GetDiffRad(this float rad, float radReference)
     {
-        var diff = (rad - radReference + 4 * float.Pi) % (2 * float.Pi);
-        if (diff > float.Pi) diff -= 2 * float.Pi;
+        var diff = (rad - radReference) % float.Tau;
+        if (diff <= -float.Pi) diff += float.Tau;
+        else if (diff > float.Pi) diff -= float.Tau;
         return diff;
     }
 }
@@ -1204,6 +1366,29 @@ internal static class DrawTools
 
 internal static class MarkerHelper
 {
+    private static string GetMarkerName(MarkType marker) => marker switch
+    {
+        MarkType.None => "无标记",
+        MarkType.Attack1 => "攻击1",
+        MarkType.Attack2 => "攻击2",
+        MarkType.Attack3 => "攻击3",
+        MarkType.Attack4 => "攻击4",
+        MarkType.Attack5 => "攻击5",
+        MarkType.Attack6 => "攻击6",
+        MarkType.Attack7 => "攻击7",
+        MarkType.Attack8 => "攻击8",
+        MarkType.Bind1 => "锁链1",
+        MarkType.Bind2 => "锁链2",
+        MarkType.Bind3 => "锁链3",
+        MarkType.Stop1 => "禁止1",
+        MarkType.Stop2 => "禁止2",
+        MarkType.Square => "方块",
+        MarkType.Circle => "圆圈",
+        MarkType.Cross => "叉号",
+        MarkType.Triangle => "三角",
+        _ => $"未知头标（{(int)marker}）"
+    };
+
     public static void LocalMarkClear(this ScriptAccessory sa)
     {
         sa.DebugMsg($"删除本地标点。");
@@ -1230,15 +1415,15 @@ internal static class MarkerHelper
         bool enable = true, bool local = false, bool localString = false)
     {
         if (!enable) return;
-        sa.DebugMsg($"接收命令：删除标点");
-        
-        if (local)
+        if (localString)
         {
-            if (localString)
-                sa.DebugMsg($"[字符模拟] 删除本地标点。");
-            else
-                sa.LocalMarkClear();
+            sa.DebugMsg("[指挥模拟] 清除所有头标");
+            return;
         }
+
+        sa.DebugMsg($"接收命令：删除标点");
+        if (local)
+            sa.LocalMarkClear();
         else
             sa.Method.MarkClear();
     }
@@ -1248,7 +1433,10 @@ internal static class MarkerHelper
     {
         if (!enable) return;
         if (localString)
-            sa.DebugMsg($"[本地字符模拟] 为{idx}({sa.GetPlayerJobByIndex(idx)})标上{marker}。");
+        {
+            var name = sa.GetById(sa.Data.PartyList[idx])?.Name.TextValue;
+            sa.DebugMsg($"[指挥模拟] {sa.GetPlayerJobByIndex(idx)} {name} → {GetMarkerName(marker)}");
+        }
         else
             sa.Method.Mark(sa.Data.PartyList[idx], marker, local);
     }

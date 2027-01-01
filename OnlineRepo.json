@@ -5,9 +5,12 @@
     "Version": "0.0.0.7",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/06-EndWalker/p8s.cs",
+    "Parts": [],
     "Note": "v0.0.0.7\r\n一车设置场中H2，正右ST。\r\n鸭门。",
     "UpdateInfo": "1. 适配鸭鸭0.5.x.x",
+    "UpdateTime": "",
     "TerritoryIds": [
       1088
     ]
@@ -18,9 +21,12 @@
     "Version": "0.0.0.11",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/06-EndWalker/p12s.cs",
+    "Parts": [],
     "Note": "请先按需求检查并设置“用户设置”栏目。\r\n门神到超链后对话，本体到黑白塔。\r\n鸭门。",
     "UpdateInfo": "1. 适配鸭鸭0.5.x.x",
+    "UpdateTime": "",
     "TerritoryIds": [
       1154
     ]
@@ -31,9 +37,12 @@
     "Version": "0.0.0.5",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/06-EndWalker/p4s.cs",
+    "Parts": [],
     "Note": "请先按需求检查并设置“用户设置”栏目。\r\n“逃课”即为黑糖荔枝攻略演示。\r\n门神仅线毒提示，本体到二运。",
     "UpdateInfo": "1. 适配鸭鸭0.5.x.x",
+    "UpdateTime": "",
     "TerritoryIds": [
       1009
     ]
@@ -44,9 +53,12 @@
     "Version": "0.0.0.2",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/refs/heads/main/06-EndWalker/Lv87_KtisisHyperboreia.cs",
+    "Parts": [],
     "Note": "仅老二老三，别吃dot了别吃dot了！",
     "UpdateInfo": "1. 适配鸭鸭0.5.x.x",
+    "UpdateTime": "",
     "TerritoryIds": [
       974
     ]
@@ -57,9 +69,12 @@
     "Version": "0.0.2.3",
     "Author": "Joshua and Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/refs/heads/main/04-StormBlood/UCOB.cs",
+    "Parts": [],
     "Note": "基于@Joshua的巴哈初版程序改写扩充，\r\n感谢合作者@KnightRider，@Meva。\r\n请先按需求检查并设置“用户设置”栏目。\r\n鸭门。",
     "UpdateInfo": "1. 现在若引导俯冲的不是自己，将不会再进行指路",
+    "UpdateTime": "",
     "TerritoryIds": [
       733
     ]
@@ -70,9 +85,12 @@
     "Version": "0.0.0.6",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/06-EndWalker/ZodiarkEx.cs",
+    "Parts": [],
     "Note": "v0.0.0.6:\r\n鸭门。",
     "UpdateInfo": "",
+    "UpdateTime": "",
     "TerritoryIds": [
       993
     ]
@@ -83,9 +101,12 @@
     "Version": "0.0.0.4",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/06-EndWalker/RubicanteEx.cs",
+    "Parts": [],
     "Note": "v0.0.0.4:\r\n很遗憾，大转盘必须Imgui。\r\n鸭门。",
     "UpdateInfo": "1. 适配鸭鸭0.5.x.x",
+    "UpdateTime": "",
     "TerritoryIds": [
       1096
     ]
@@ -96,9 +117,12 @@
     "Version": "0.0.0.2",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/06-EndWalker/Rubicante.cs",
+    "Parts": [],
     "Note": "v0.0.0.2:\r\n鸭门。",
     "UpdateInfo": "1. 适配鸭鸭0.5.x.x",
+    "UpdateTime": "",
     "TerritoryIds": [
       1095
     ]
@@ -109,9 +133,12 @@
     "Version": "0.0.0.3",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/06-EndWalker/Zodiark.cs",
+    "Parts": [],
     "Note": "v0.0.0.3:\r\n鸭门。",
     "UpdateInfo": "1. 适配鸭鸭0.5.x.x",
+    "UpdateTime": "",
     "TerritoryIds": [
       992
     ]
@@ -122,9 +149,12 @@
     "Version": "0.0.0.16",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/06-EndWalker/DSR/DSR_Patch.cs",
+    "Parts": [],
     "Note": "基于K佬绝龙诗绘图的个人向补充，\r\n请先按需求检查并设置“用户设置”栏目。\r\n在忆罪宫输入\"/e =Exaflare\"可以测试地火特殊跑法。\r\n鸭门。",
     "UpdateInfo": "1. 适配鸭鸭0.5.x.x",
+    "UpdateTime": "",
     "TerritoryIds": [
       968,
       1112
@@ -136,9 +166,12 @@
     "Version": "0.0.1.5",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/06-EndWalker/ASS.cs",
+    "Parts": [],
     "Note": "请先按需求检查并设置“用户设置”栏目，\r\n并在/KTeam中设置 T>H>近>远。",
     "UpdateInfo": "1. 适配鸭鸭0.5.x.x",
+    "UpdateTime": "",
     "TerritoryIds": [
       1075,
       1076
@@ -150,9 +183,12 @@
     "Version": "0.0.0.9",
     "Author": "Usami",
     "Repo": "https://github.com/lianying1997/UsamisKodakku",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/07-Dawntrail/QueenEternal/QueenEternalEx.cs",
+    "Parts": [],
     "Note": "绝对君权为正攻，若逃课请忽略核爆远离指路箭头。\r\n针对土阶段涉及优先级的踩塔判断，可以开启用户设置中“土阶段四人塔智能优先级判断”。\r\n若不使用此功能，请确认小队列表排序正确（特别关注D1/D2），避免踩塔指路错误。\r\n鸭门。",
     "UpdateInfo": "",
+    "UpdateTime": "",
     "TerritoryIds": [
       1243
     ]
@@ -163,9 +199,12 @@
     "Version": "0.0.0.12",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/07-Dawntrail/FRU/FRU_Patch.cs",
+    "Parts": [],
     "Note": "v0.0.0.12\r\n指挥模式对P3二运有效。\r\n若开启指挥模式，将执行近战优化标点。（固定MT左与D1右，并非固定MT左与ST右！）\r\n不论MT或ST引导，双T都会收到引导方向提示。\r\n若发生问题请携ARR反馈。",
     "UpdateInfo": "1. 适配鸭鸭0.5.x.x",
+    "UpdateTime": "",
     "TerritoryIds": [
       1238
     ]
@@ -176,9 +215,12 @@
     "Version": "0.0.0.15",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/07-Dawntrail/M6S/M6S.cs",
+    "Parts": [],
     "Note": "v0.0.0.15\r\n请先于用户设置中调整整体策略（Game8/CnServer）。\r\n待完善。",
     "UpdateInfo": "1. 适配鸭鸭0.5.x.x",
+    "UpdateTime": "",
     "TerritoryIds": [
       1259
     ]
@@ -189,9 +231,12 @@
     "Version": "0.0.0.8",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/07-Dawntrail/Necron/NecronEx.cs",
+    "Parts": [],
     "Note": "0.0.0.8\r\n初版，鸭门。",
     "UpdateInfo": "0.0.0.8\r\n1. 上传官方库",
+    "UpdateTime": "",
     "TerritoryIds": [
       1296
     ]
@@ -199,12 +244,24 @@
   {
     "Name": "绝欧精装 Reborn",
     "Guid": "6272e52b-5500-4ff0-8634-dd15f2e3b25e",
-    "Version": "0.0.0.21",
+    "Version": "0.0.0.22",
     "Author": "Usami",
     "Repo": "",
-    "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/06-EndWalker/TopReborn/TopReborn.cs",
-    "Note": "v0.0.0.21\r\n修改自Karlin/Meva的脚本，\r\n谨慎使用特殊功能。",
-    "UpdateInfo": "0.0.0.21\r\n1. 拆分脚本，调整部分绘图为 Vfx\r\n2. 增加 Boss 透明化功能",
+    "Source": "",
+    "DownloadUrl": "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.Base.cs",
+    "Parts": [
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.Common.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P1.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P2.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P3.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P4.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P5A.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P5B.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P5C.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P6.cs"
+    ],
+    "Note": "v0.0.0.22\r\n修改自Karlin/Meva的脚本，\r\n谨慎使用特殊功能。",
+    "UpdateInfo": "0.0.0.22\r\n1. 增加指挥模式。\r\n2. 调整了一下开关功能逻辑，现在关掉部分脚本功能也不会影响后续功能了。",
     "TerritoryIds": [
       1122
     ]
@@ -215,9 +272,12 @@
     "Version": "0.0.0.3",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/07-Dawntrail/UnrealShinryu/UnrealShinryu.cs",
+    "Parts": [],
     "Note": "0.0.0.3\r\n初版",
     "UpdateInfo": "0.0.0.3\r\n1. 增加 P1 超新星站水坑安全区提示\r\n2. 增加 P1 螺旋冲锋危险区提示（怎么压不掉？）",
+    "UpdateTime": "",
     "TerritoryIds": [
       730,
       1372
@@ -229,9 +289,12 @@
     "Version": "0.0.0.41",
     "Author": "Usami",
     "Repo": "",
+    "Source": "",
     "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/main/07-Dawntrail/UDM/UDM_P3.cs",
+    "Parts": [],
     "Note": "0.0.0.41\r\n二运黑洞\r\n- 含指路与指挥模式，需在用户设置开启，副本内使用 `/e kdyhd` 可测试标点优先级。\r\n- * 黑洞指路依赖标点，黑洞出现前需完成整个标点流程。\r\n- 共有五种优先级配置，其中：\r\n- * HDT(\"43765812\")：采用 H2 > H1 > D3 > D2 > D1 > D4 > MT > ST\r\n- * HDT三麻取反(\"437658120\")：基于 HDT，三麻优先级取反（ST > MT > ... > H2)\r\n- * THD(\"12345678\")：采用 MT > ST > H1 > H2 > D1 > D2 > D3 > D4\r\n- * 若选择自定义，可从左到右细分各职能标点顺序，支持8位或9位输入。\r\n- * 前八位由\"1~8\"组成，第九位输入\"0\"代表三麻取反，输入错误则回退到“HDT三麻取反”。\r\n\r\n二运黑洞指挥策略 - 美式T2泥3\r\n- 根据职能与 Buff 固定标点，其本质为 DTH，但固定T摇2。\r\n- 无Buff D：攻/锁/禁1；无Buff T/H：攻/锁/禁2；泥土 H/D：攻/锁3\r\n- 可避免T摇攻1禁1满地乱爬、摇攻3卡奥斯离开场中读半场刀、摇锁3白洞前清血的毒点。\r\n\r\n特殊方法\r\n- 屏蔽艾克斯迪司释放钢铁暴雷时的连线\r\n- 巨大凯夫卡释放上桌技能时透明化\r\n- 治疗与输出职业在决战 Buff 期间，无法选中不能造成伤害的 Boss",
     "UpdateInfo": "0.0.0.41\r\n1. 增加黑洞指示线颜色控制。",
+    "UpdateTime": "",
     "TerritoryIds": [
       1363
     ]
@@ -242,9 +305,29 @@
     "Version": "0.0.0.6",
     "Author": "Usami",
     "Repo": "",
-    "DownloadUrl": "https://raw.githubusercontent.com/lianying1997/UsamisKodakku/refs/heads/main/04-StormBlood/UcobReborn/UcobReborn.cs",
-    "Note": "0.0.0.6\r\n基于 UCOB [巴哈姆特绝境战] 脚本的重置版。\r\n加了很多很多东西。\r\n原脚本作者：Joshua，Meva，KnightRider，Usami",
-    "UpdateInfo": "0.0.0.6\r\n1. 修复 P3E 黑球指路的索引越界报错\r\n2. 尝试修复双塔尼亚重开后不显示目标圈问题\r\n3. 拆分脚本方便开发",
+    "Source": "",
+    "DownloadUrl": "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.Base.cs",
+    "Parts": [
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.Common.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P1.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P2.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P2A.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P2B.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P2C.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P2D.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P3.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P3A.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P3B.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P3C.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P3D.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P3E.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P3F.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P4.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P5.cs"
+    ],
+    "Note": "0.0.0.6\n基于 UCOB [巴哈姆特绝境战] 脚本的重置版。\n加了很多很多东西。\n原脚本作者：Joshua，Meva，KnightRider，Usami",
+    "UpdateInfo": "0.0.0.6\n1. 修复 P3E 黑球指路的索引越界报错\n2. 尝试修复双塔尼亚重开后不显示目标圈问题\n3. 拆分脚本方便开发",
+    "UpdateTime": "2027-01-01T06:18:14Z",
     "TerritoryIds": [
       733
     ]

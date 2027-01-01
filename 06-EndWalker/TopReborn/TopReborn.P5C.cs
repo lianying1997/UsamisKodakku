@@ -270,25 +270,8 @@ public partial class TopReborn
 
         lock (_pd)
         {
-            var mark = ev.Id0();
-            var tidx = sa.GetPlayerIdIndex((uint)ev.TargetId);
-            var targetJob = sa.GetPlayerJobByIndex(tidx);
-            sa.DebugMsg($"检测到{targetJob} 被标 ev.Id {mark}");
-            _pd.AddActionCount();
-            var pdVal = mark switch
-            {
-                0x01 => 10,    // 攻击1
-                0x02 => 20,    // 攻击2
-                0x03 => 30,    // 攻击3
-                0x04 => 40,    // 攻击4
-                0x06 => 100,   // 锁链1
-                0x07 => 110,   // 锁链2
-                0x09 => 200,   // 禁止1
-                0x10 => 210,   // 禁止2
-                _ => 0
-            };
-            _pd.AddPriority(tidx, pdVal);
-            if (_pd.ActionCount != 8) return;
+            var idx = sa.GetPlayerIdIndex((uint)ev.TargetId);
+            if (!_pd.RecordMarker(idx, ev.Id0(), PriorityDict.MarkerScheme.Standard)) return;
             sa.DebugMsg($"P5C2_三传_获取三传头标：头标记录完毕");
             sa.DebugMsg($"{_pd.ShowPriorities()}");
             _top.P5C.三传头标记录完毕 = true;   // 头标记录
@@ -367,25 +350,8 @@ public partial class TopReborn
 
         lock (_pd)
         {
-            var mark = ev.Id0();
-            var tidx = sa.GetPlayerIdIndex((uint)ev.TargetId);
-            var targetJob = sa.GetPlayerJobByIndex(tidx);
-            sa.DebugMsg($"检测到{targetJob} 被标 ev.Id {mark}");
-            _pd.AddActionCount();
-            var pdVal = mark switch
-            {
-                0x01 => 10,    // 攻击1
-                0x02 => 20,    // 攻击2
-                0x03 => 30,    // 攻击3
-                0x04 => 40,    // 攻击4
-                0x06 => 100,   // 锁链1
-                0x07 => 110,   // 锁链2
-                0x09 => 200,   // 禁止1
-                0x10 => 210,   // 禁止2
-                _ => 0
-            };
-            _pd.AddPriority(tidx, pdVal);
-            if (_pd.ActionCount != 8) return;
+            var idx = sa.GetPlayerIdIndex((uint)ev.TargetId);
+            if (!_pd.RecordMarker(idx, ev.Id0(), PriorityDict.MarkerScheme.Standard)) return;
             sa.DebugMsg($"P5C3_四传_获取四传头标：头标记录完毕");
             sa.DebugMsg($"{_pd.ShowPriorities()}");
             _top.P5C.四传头标记录完毕 = true;   // 头标记录

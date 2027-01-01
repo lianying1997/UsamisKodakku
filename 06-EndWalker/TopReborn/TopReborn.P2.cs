@@ -138,9 +138,7 @@ public partial class TopReborn
         if (!SpecialMode) return;
         lock (_top.P2)
         {
-            _top.P2.可选目标数量++;
-            sa.DebugMsg($"P2A_防火墙_一运后再次开启：{_top.P2.可选目标数量}");
-            if (_top.P2.可选目标数量 < 2) return;
+            if (!_top.P2.可选目标.Add(ev.DataId()) || _top.P2.可选目标.Count != 2) return;
             sa.DebugMsg($"P2A_防火墙_一运后再次开启");
             _top.P2.使能防火墙 = true;
         }
@@ -182,54 +180,256 @@ public partial class TopReborn
     {
     }
 
+    // PriorityDict 只描述初始站位。分摊期间不再修改优先值，保留原标和搭档关系。
+    private sealed record P2ASonyPosition(int PlayerIndex, int PriorityValue)
+    {
+        public int IconOrder => PriorityValue.GetDecimalDigit(1);
+        public bool IsLeftGroup => PriorityValue < 100;
+
+        public int GetVerticalOrder(bool isRemote)
+        {
+            return isRemote && !IsLeftGroup ? -IconOrder : IconOrder;
+        }
+    }
+
+    private sealed record P2AStackSwap(int MoveToLeftPlayer, int MoveToRightPlayer)
+    {
+        public static readonly P2AStackSwap NoSwap = new(-1, -1);
+
+        public bool IsLeftGroupAfterSwap(P2ASonyPosition origin)
+        {
+            return origin.PlayerIndex == MoveToLeftPlayer
+                || (origin.IsLeftGroup && origin.PlayerIndex != MoveToRightPlayer);
+        }
+    }
+
+    private sealed class P2ACollabState
+    {
+        public bool? IsRemote;
+        public P2ASonyPosition[] SonyPositions = [];
+        public readonly HashSet<int> StackTargets = [];
+        public P2AStackSwap? StackSwap;
+
+        public void RecordSony(PriorityDict pd, int playerIndex, int iconPriority)
+        {
+            if (playerIndex < 0 || playerIndex >= 8 || iconPriority == 0 || pd[playerIndex] >= 10)
+            {
+                return;
+            }
+
+            pd.AddPriority(playerIndex, iconPriority);
+            pd.AddActionCount();
+            if (pd.ActionCount != 8)
+            {
+                return;
+            }
+
+            // 同图形按职能优先级分左右，右组 +100。先完成分组，再更改优先值。
+            var sortedBefore = pd.SelectLowestEntries(8);
+            var rightGroupPlayers = new int[4];
+            for (int i = 0; i < 4; i++)
+            {
+                var first = sortedBefore[i * 2];
+                var second = sortedBefore[i * 2 + 1];
+                int iconOrder = first.Value.GetDecimalDigit(1);
+                if (iconOrder < 1 || iconOrder > 4 || second.Value.GetDecimalDigit(1) != iconOrder)
+                {
+                    return;
+                }
+                if (i > 0 && sortedBefore[(i - 1) * 2].Value.GetDecimalDigit(1) == iconOrder)
+                {
+                    return;
+                }
+                rightGroupPlayers[i] = second.Key;
+            }
+
+            foreach (int rightPlayer in rightGroupPlayers)
+            {
+                pd.AddPriority(rightPlayer, 100);
+            }
+
+            var sortedAfter = pd.SelectLowestEntries(8);
+            var positions = new P2ASonyPosition[8];
+            for (int i = 0; i < 8; i++)
+            {
+                positions[i] = new P2ASonyPosition(sortedAfter[i].Key, sortedAfter[i].Value);
+            }
+            SonyPositions = positions;
+        }
+
+        public void TrySolveStackSwap()
+        {
+            if (StackSwap != null || !IsRemote.HasValue || SonyPositions.Length != 8 || StackTargets.Count != 2)
+            {
+                return;
+            }
+
+            P2ASonyPosition? target0 = null;
+            P2ASonyPosition? target1 = null;
+            foreach (var pos in SonyPositions)
+            {
+                if (!StackTargets.Contains(pos.PlayerIndex))
+                {
+                    continue;
+                }
+                if (target0 == null)
+                {
+                    target0 = pos;
+                }
+                else
+                {
+                    target1 = pos;
+                    break;
+                }
+            }
+
+            if (target0 == null || target1 == null)
+            {
+                return;
+            }
+
+            if (target0.IsLeftGroup != target1.IsLeftGroup)
+            {
+                StackSwap = P2AStackSwap.NoSwap;
+                return;
+            }
+
+            bool isRemote = IsRemote.Value;
+            var lowerTarget = target0.GetVerticalOrder(isRemote) >= target1.GetVerticalOrder(isRemote)
+                ? target0
+                : target1;
+
+            P2ASonyPosition? partner = null;
+            foreach (var pos in SonyPositions)
+            {
+                if (pos.IconOrder == lowerTarget.IconOrder && pos.PlayerIndex != lowerTarget.PlayerIndex)
+                {
+                    partner = pos;
+                    break;
+                }
+            }
+            if (partner == null)
+            {
+                return;
+            }
+
+            if (lowerTarget.IsLeftGroup)
+            {
+                StackSwap = new P2AStackSwap(partner.PlayerIndex, lowerTarget.PlayerIndex);
+            }
+            else
+            {
+                StackSwap = new P2AStackSwap(lowerTarget.PlayerIndex, partner.PlayerIndex);
+            }
+        }
+    }
+
     [ScriptMethod(name: "P2A_协作程序_分P", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:31550"], userControl: Debugging)]
     public void P2A_协作程序_分P(Event ev, ScriptAccessory sa)
     {
-        _top.当前阶段 = 2.1;
-        _pd.Init("P2索尼");
-        _pd.AddPriorities([2, 3, 1, 8, 4, 5, 6, 7]);    // 数值越低，代表优先级越高
+        lock (_stateLock)
+        {
+            _top.当前阶段 = 2.1;
+            _top.P2.协作 = new P2ACollabState();
+            _pd.Init("P2索尼");
+            _pd.AddPriorities(HtdhBasePriorities);
+        }
     }
 
     [ScriptMethod(name: "P2A_协作程序_远近记录", eventType: EventTypeEnum.StatusAdd, eventCondition: ["StatusID:regex:^(3427|3428)$"], userControl: Debugging, suppress: 10000)]
     public void P2_协作程序_远近记录(Event ev, ScriptAccessory sa)
     {
-        if (_top.当前阶段 != 2.1) return;
-        const uint MID_GLITCH = 3427, REMOTE_GLITCH = 3428;
-        _top.P2.协作程序是远线 = ev.StatusId == REMOTE_GLITCH;
-        sa.DebugMsg($"记录下协作程序是 {(_top.P2.协作程序是远线 ? "远" : "近")} 线");
+        lock (_stateLock)
+        {
+            if (_top.当前阶段 != 2.1) return;
+            _top.P2.协作.IsRemote ??= ev.StatusId == 3428;
+            UpdateP2ACollabState(sa);
+        }
     }
 
     [ScriptMethod(name: "P2A_协作程序_索尼记录", eventType: EventTypeEnum.TargetIcon, eventCondition: ["Id:regex:^(01A[0123])$"], userControl: Debugging)]
-    public void P2_协作程序_索尼记录(Event ev, ScriptAccessory sa)
+    public async void P2_协作程序_索尼记录(Event ev, ScriptAccessory sa)
     {
-        if (_top.当前阶段 != 2.1) return;
-        const uint CIRCLE_1 = 416, CROSS_2 = 419, TRIANGLE_3 = 417, SQUARE_4 = 418;
-        lock (_pd)
+        const uint CIRCLE_1 = 416;
+        const uint CROSS_2 = 419;
+        const uint TRIANGLE_3 = 417;
+        const uint SQUARE_4 = 418;
+
+        P2ACollabState collab;
+        lock (_stateLock)
         {
-            var idx = sa.GetPlayerIdIndex((uint)ev.TargetId);
-            var priVal = ev.Id0() switch
+            if (_top.当前阶段 != 2.1) return;
+            collab = _top.P2.协作;
+            if (collab.SonyPositions.Length != 0) return;
+
+            int iconPriority = ev.Id0() switch
             {
-                CIRCLE_1 => 10,
-                CROSS_2 => 20,
-                TRIANGLE_3 => 30,
-                SQUARE_4 => 40,
+                CIRCLE_1 => 10,   // 圆
+                CROSS_2 => 20,    // 叉
+                TRIANGLE_3 => 30, // 三角
+                SQUARE_4 => 40,   // 方块
                 _ => 0
             };
-            _pd.AddPriority(idx, priVal);
-            _pd.AddActionCount();
-            if (_pd.ActionCount != 8) return;
-
-            // 为排在右边的四个人加上100优先值
-            var (key1, key2, key3, key4) = (_pd.GetEntryAtRank(1).Key,
-                _pd.GetEntryAtRank(3).Key,
-                _pd.GetEntryAtRank(5).Key, _pd.GetEntryAtRank(7).Key);
-
-            _pd.AddPriority(key1, 100);
-            _pd.AddPriority(key2, 100);
-            _pd.AddPriority(key3, 100);
-            _pd.AddPriority(key4, 100);
+            collab.RecordSony(_pd, sa.GetPlayerIdIndex((uint)ev.TargetId), iconPriority);
+            if (collab.SonyPositions.Length != 8) return;
+            sa.DebugMsg(_pd.ShowPriorities());
+            if (collab.IsRemote.HasValue)
+            {
+                UpdateP2ACollabState(sa);
+                return;
+            }
         }
 
+        // 仅在远近事件缺失时查队员状态。沿用原先等待 1 秒后按近线处理的兜底。
+        for (int attempt = 0; attempt < 20; attempt++)
+        {
+            bool? remote = null;
+            for (int i = 0; i < sa.Data.PartyList.Count && remote == null; i++)
+            {
+                var chara = GetPartyBattleChara(sa, i);
+                if (chara == null) continue;
+                if (chara.HasStatus(3428)) remote = true;
+                else if (chara.HasStatus(3427)) remote = false;
+            }
+            lock (_stateLock)
+            {
+                if (_top.P2.协作 != collab || _top.当前阶段 != 2.1 || collab.IsRemote.HasValue) return;
+                if (remote.HasValue)
+                {
+                    collab.IsRemote = remote;
+                    UpdateP2ACollabState(sa);
+                    return;
+                }
+            }
+            await Task.Delay(50);
+        }
+        lock (_stateLock)
+        {
+            if (_top.P2.协作 != collab || _top.当前阶段 != 2.1 || collab.IsRemote.HasValue) return;
+            sa.DebugMsg("P2A 未检测到远近状态，按近线处理");
+            collab.IsRemote = false;
+            UpdateP2ACollabState(sa);
+        }
+    }
+
+    // 在 _stateLock 内调用。索尼、远近、分摊三种事件可以任意顺序到达。
+    private void UpdateP2ACollabState(ScriptAccessory sa)
+    {
+        var collab = _top.P2.协作;
+        collab.TrySolveStackSwap();
+        if (collab.StackSwap != null)
+        {
+            _top.当前阶段 = 2.15;
+            if (collab.StackSwap == P2AStackSwap.NoSwap)
+            {
+                sa.DebugMsg("分摊无需换位");
+            }
+            else
+            {
+                sa.DebugMsg($"分摊换位：{Role[collab.StackSwap.MoveToLeftPlayer]} 去左，{Role[collab.StackSwap.MoveToRightPlayer]} 去右");
+            }
+        }
+        TryMarkP2A(sa);
     }
 
     [ScriptMethod(name: "P2A_协作程序_男女人攻击范围", eventType: EventTypeEnum.PlayActionTimeline, eventCondition: ["Id:7747", "SourceDataId:regex:^(1571[45])$"])]
@@ -305,10 +505,10 @@ public partial class TopReborn
     public void P2_协作程序_眼睛激光方位记录(Event ev, ScriptAccessory sa)
     {
         if (_top.当前阶段 != 2.1) return;
-        var region = ev.Index() - 1;
+        if (!ev.TryGetEyeRegion(out var region)) return;
         sa.DebugMsg($"记录下Flag2，region：{region}");
         // Index从1开始，以A为初始，顺时针增加
-        _top.P2.大眼睛方位 = (int)region;
+        _top.P2.大眼睛方位 = region;
         _top.P2.眼睛激光方位记录 = true;
     }
 
@@ -317,7 +517,9 @@ public partial class TopReborn
     public async void P2_协作程序_索尼站位(Event ev, ScriptAccessory sa)
     {
         if (_top.当前阶段 != 2.1) return;
-        if (!await WaitUntilConditions([() => _top.P2.眼睛激光方位记录])) return;
+        var p2 = _top.P2;
+        if (!await WaitUntilConditions([() => p2.眼睛激光方位记录,
+            () => p2.协作.SonyPositions.Length == 8 && p2.协作.IsRemote.HasValue])) return;
 
         // BasePos的定义均以 圆高-叉高-角高-方高-圆低-...的顺序
         List<Vector3> middleBasePos =
@@ -331,12 +533,21 @@ public partial class TopReborn
             new(108.5f, 0, 117.0f), new(118.0f, 0, 107.0f), new(118.0f, 0, 93.0f), new(108.5f, 0, 83.0f)
         ];
 
-        sa.DebugMsg(_pd.ShowPriorities());
-        var rank = _pd.GetRankOfKey(sa.GetMyIndex());
-        var pos = (_top.P2.协作程序是远线 ? farBasePos : middleBasePos)[rank].RotateAndExtend(Center, _top.P2.大眼睛方位 * -45f.DegToRad());
+        int myIndex = sa.GetMyIndex();
+        int rank = -1;
+        for (int i = 0; i < p2.协作.SonyPositions.Length; i++)
+        {
+            if (p2.协作.SonyPositions[i].PlayerIndex == myIndex)
+            {
+                rank = i;
+                break;
+            }
+        }
+        if (rank < 0) return;
+        var pos = (p2.协作程序是远线 ? farBasePos : middleBasePos)[rank].RotateAndExtend(Center, p2.大眼睛方位 * -45f.DegToRad());
         sa.DrawGuidance(pos, 0, 10000, $"P2_协作程序_索尼站位", sa.Data.DefaultSafeColor);
 
-        _top.P2.眼睛激光方位记录 = false;
+        p2.眼睛激光方位记录 = false;
     }
 
     [ScriptMethod(name: "P2A_协作程序_男人钢铁位置记录", eventType: EventTypeEnum.ActionEffect, eventCondition: ["ActionId:31516"], userControl: Debugging)]
@@ -351,38 +562,25 @@ public partial class TopReborn
     [ScriptMethod(name: "P2A_协作程序_分摊记录", eventType: EventTypeEnum.TargetIcon, eventCondition: ["Id:0064"], userControl: Debugging)]
     public void P2_协作程序_分摊站位(Event ev, ScriptAccessory sa)
     {
-        if (_top.当前阶段 != 2.1) return;
-        lock (_pd)
+        lock (_stateLock)
         {
-            var index = sa.GetPlayerIdIndex((uint)ev.TargetId);
-            _pd.AddPriority(index, 1000);
-
-            // 找到连线搭档，增加优先值
-            var icon = _pd[index].GetDecimalDigit(1);
-            foreach (var kvp in _pd.Entries.Values)
-            {
-                if (kvp.Key == index) continue;
-                if (kvp.Value.GetDecimalDigit(1) != icon) continue;
-                _pd.AddPriority(kvp.Key, 500);
-            }
-
-            _pd.AddActionCount();
-            if (_pd.ActionCount < 10) return;
-            _top.P2.分摊记录 = true;
-            sa.DebugMsg(_pd.ShowPriorities());
-            _top.当前阶段 = 2.15;
-            sa.DebugMsg($"阶段转为{_top.当前阶段}");
+            if (_top.当前阶段 != 2.1) return;
+            int index = sa.GetPlayerIdIndex((uint)ev.TargetId);
+            var targets = _top.P2.协作.StackTargets;
+            if (index < 0 || index >= 8 || targets.Count >= 2 || !targets.Add(index)) return;
+            UpdateP2ACollabState(sa);
         }
     }
 
     [ScriptMethod(name: "P2A_协作程序_分摊指路", eventType: EventTypeEnum.ActionEffect, eventCondition: ["ActionId:31521"], userControl: true)]
     public async void P2_协作程序_分摊指路(Event ev, ScriptAccessory sa)
     {
-        if (_top.当前阶段 is not (2.1 or 2.15)) return;
+        if (_top.当前阶段 != 2.1 && _top.当前阶段 != 2.15) return;
         var p2 = _top.P2;
+        var collab = p2.协作;
 
         if (!await WaitUntilConditions([
-            () => p2.分摊记录,
+            () => collab.StackSwap != null,
             () => p2.男人钢铁方位记录
         ])) return;
 
@@ -401,64 +599,35 @@ public partial class TopReborn
             sa.Method.SendDraw(DrawModeEnum.Vfx, DrawTypeEnum.Line, dp1);
             sa.Method.SendDraw(DrawModeEnum.Vfx, DrawTypeEnum.Line, dp2);
 
-            // 左：男人钢铁方位记录+2；右：-2（远）或-4（中）
-            const int IDLE = 1;
-            const int STACK_PARTNER = 2;
-            const int STACK_SOURCE = 3;
-
-            int myPriVal = _pd[sa.GetMyIndex()];
-            int myRank = _pd.GetRankOfKey(sa.GetMyIndex());
-
-            (int myState, string myStateStr) = myPriVal switch
+            int myIndex = sa.GetMyIndex();
+            P2ASonyPosition? origin = null;
+            foreach (var item in collab.SonyPositions)
             {
-                > 1000 => (STACK_SOURCE, "分摊源"),
-                > 500 => (STACK_PARTNER, "分摊搭档"),
-                _ => (IDLE, "闲人")
-            };
-
-            int safePosRegion = 0;
-            bool bothStackSourceAtRight = _pd.GetEntryAtRank(1, true).Value.GetDecimalDigit(2) == 1;
-            bool bothStackSourceAtLeft = _pd.GetEntryAtRank(0, true).Value.GetDecimalDigit(2) == 0;
-
-            switch (myState)
-            {
-                case IDLE:
+                if (item.PlayerIndex == myIndex)
                 {
-                    safePosRegion = myPriVal.GetDecimalDigit(2) == 0 ? leftRegion : rightRegion;
-                    // safePosRegion = myRank <= 1 ? leftRegion : rightRegion;
-                    break;
-                }
-                case STACK_PARTNER:
-                {
-                    var needReverse = bothStackSourceAtLeft || (bothStackSourceAtRight && p2.协作程序是远线);
-                    safePosRegion = myRank == (needReverse ? 5 : 4) ? leftRegion : rightRegion;
-                    break;
-                }
-                case STACK_SOURCE:
-                {
-                    var needReverse = bothStackSourceAtRight && !p2.协作程序是远线;
-                    safePosRegion = myRank == (needReverse ? 7 : 6) ? leftRegion : rightRegion;
+                    origin = item;
                     break;
                 }
             }
-            sa.DebugMsg($"玩家类型为 {myStateStr}，安全区在 {(safePosRegion == leftRegion ? "左" : "右")}");
+            var swap = collab.StackSwap;
+            if (origin == null || swap == null) return;
+            int safePosRegion = swap.IsLeftGroupAfterSwap(origin) ? leftRegion : rightRegion;
             var pos = new Vector3(100, 0, 105).RotateAndExtend(Center, safePosRegion * 45f.DegToRad());
             sa.DrawGuidance(pos, 0, 10000, $"P2_协作程序_分摊击退位置", sa.Data.DefaultSafeColor);
 
             if (!await WaitUntilConditions([() => p2.女人击退记录], timeoutMs: 10000)) return;
-            if (_top.当前阶段 is not (2.1 or 2.15)) return;
+            if (_top.当前阶段 != 2.1 && _top.当前阶段 != 2.15) return;
 
             sa.Method.RemoveDraw($"P2_协作程序_分摊击退位置");
             var pos2 = new Vector3(100, 0, p2.协作程序是远线 ? 119.5f : 115f).RotateAndExtend(Center, safePosRegion * 45f.DegToRad());
             sa.DrawGuidance(pos2, 0, 10000, $"P2_协作程序_分摊击退后续", sa.Data.DefaultSafeColor);
 
             if (!await WaitUntilConditions([() => p2.男人分摊钢铁记录], timeoutMs: 10000)) return;
-            if (_top.当前阶段 is not (2.1 or 2.15)) return;
+            if (_top.当前阶段 != 2.1 && _top.当前阶段 != 2.15) return;
             sa.Method.RemoveDraw($"P2_协作程序.*");
         }
         finally
         {
-            p2.分摊记录 = false;
             p2.男人钢铁方位记录 = false;
             p2.女人击退记录 = false;
             p2.男人分摊钢铁记录 = false;
@@ -595,25 +764,8 @@ public partial class TopReborn
 
         lock (_pd)
         {
-            var mark = ev.Id0();
-            var tidx = sa.GetPlayerIdIndex((uint)ev.TargetId);
-            var targetJob = sa.GetPlayerJobByIndex(tidx);
-            sa.DebugMsg($"检测到{targetJob} 被标 ev.Id {mark}");
-            _pd.AddActionCount();
-            var pdVal = mark switch
-            {
-                0x01 => 10,    // 攻击1
-                0x02 => 20,    // 攻击2
-                0x03 => 30,    // 攻击3
-                0x04 => 40,    // 攻击4
-                0x06 => 100,   // 锁链1
-                0x07 => 110,   // 锁链2
-                0x09 => 200,   // 禁止1
-                0x10 => 210,   // 禁止2
-                _ => 0
-            };
-            _pd.AddPriority(tidx, pdVal);
-            if (_pd.ActionCount != 8) return;
+            var idx = sa.GetPlayerIdIndex((uint)ev.TargetId);
+            if (!_pd.RecordMarker(idx, ev.Id0(), PriorityDict.MarkerScheme.Standard)) return;
             sa.DebugMsg($"P2C_转场_记录头标：头标记录完毕");
             sa.DebugMsg($"{_pd.ShowPriorities()}");
             _top.P2.转场头标记录 = true;   // 头标记录
@@ -631,34 +783,13 @@ public partial class TopReborn
         List<float> deg = [-90f, -30f, 30f, 90f, -150f, 150f, -150f, 150f];
         int myIndex = sa.GetMyIndex();
 
-        var hasMarker = await WaitUntilConditions([() => _top.P2.转场头标记录], timeoutMs: 3000);
+        await WaitUntilConditions([() => _top.P2.转场头标记录], timeoutMs: 3000);
         if (runId != _runId || _top.当前阶段 != 2.5) return;
-
-        if (!hasMarker)
-        {
-            sa.DebugMsg($"未在一定时间内检测到头标，启用THD优先级排列");
-            _pd.AddPriorities([1, 2, 3, 4, 5, 6, 7, 8]);
-            for (int i = 0; i < sa.Data.PartyList.Count; i++)
-            {
-                var obj = sa.GetById(sa.Data.PartyList[i]);
-                if (obj is null) return;
-                (bool hasStack, bool hasSpread) = (((IBattleChara)obj).HasStatus(3426), ((IBattleChara)obj).HasStatus(3425));
-                var priVal = (hasStack, hasSpread) switch
-                {
-                    (true, false) => 100,
-                    (false, true) => 10,
-                    (false, false) => 200,
-                    _ => 0
-                };
-                if (priVal == 0) return;
-                _pd.AddPriority(i, priVal);
-            }
-        }
-
-        float myPosDeg = deg[_pd.GetRankOfKey(myIndex)];
+        int rank = GetMarkerOrPlanRank(CommanderMechanic.P2CTransition, myIndex);
+        if (rank < 0) return;
+        float myPosDeg = deg[rank];
         var pos = new Vector3(100, 0, 119.5f).RotateAndExtend(Center, myPosDeg.DegToRad());
         sa.DrawGuidance(pos, 0, 5000, $"P2C_转场_初始位置指路", sa.Data.DefaultSafeColor);
-        _top.P2.转场头标记录 = false;
     }
 
     [ScriptMethod(name: "P2C_转场_地震", eventType: EventTypeEnum.ActionEffect, eventCondition: ["ActionId:regex:^(3156[789]|31570)$", "TargetIndex:1"],
@@ -705,7 +836,8 @@ public partial class TopReborn
 
         // Atk1-4, Bind1-2, Stop1-2
         List<float> deg = [-90f, -30f, 30f, 90f, -150f, 150f, -150f, 150f];
-        int myPriIndex = _pd.GetRankOfKey(sa.GetMyIndex());
+        int myPriIndex = GetMarkerOrPlanRank(CommanderMechanic.P2CTransition, sa.GetMyIndex());
+        if (myPriIndex < 0) return;
 
         float myPosDeg = deg[myPriIndex];
         Vector3 regionPos = new Vector3(100, 0, 119.5f).RotateAndExtend(Center, myPosDeg.DegToRad());
@@ -745,15 +877,15 @@ public partial class TopReborn
         public ulong BossIdFemale = 0;
 
         public int 上一次防火墙状态 = 0;
-        public bool 协作程序是远线 = false;
-        public int 可选目标数量 = 0;
+        public P2ACollabState 协作 = new();
+        public bool 协作程序是远线 => 协作.IsRemote == true;
+        public readonly HashSet<uint> 可选目标 = [];
         public bool 使能防火墙 = false;
         public bool 转场手臂先正三角 = false;
         public int 大眼睛方位 = 0;
         public int 男人钢铁方位 = 0;
 
         public volatile bool 眼睛激光方位记录;
-        public volatile bool 分摊记录;
         public volatile bool 男人钢铁方位记录;
         public volatile bool 女人击退记录;
         public volatile bool 男人分摊钢铁记录;
@@ -768,8 +900,8 @@ public partial class TopReborn
             BossIdFemale = 0;
 
             上一次防火墙状态 = 0;
-            协作程序是远线 = false;
-            可选目标数量 = 0;
+            协作 = new();
+            可选目标.Clear();
             使能防火墙 = false;
             转场手臂先正三角 = false;
             大眼睛方位 = 0;
