@@ -78,25 +78,8 @@ public partial class TopReborn
 
         lock (_pd)
         {
-            var mark = ev.Id0();
-            var tidx = sa.GetPlayerIdIndex((uint)ev.TargetId);
-            var targetJob = sa.GetPlayerJobByIndex(tidx);
-            sa.DebugMsg($"检测到{targetJob} 被标 ev.Id {mark}");
-            _pd.AddActionCount();
-            var pdVal = mark switch
-            {
-                0x01 => 10,    // 攻击1
-                0x02 => 20,    // 攻击2
-                0x03 => 30,    // 攻击3
-                0x04 => 40,    // 攻击4
-                0x06 => 80,   // 锁链1
-                0x07 => 70,   // 锁链2
-                0x08 => 60,   // 锁链3
-                0x11 or 0x12 => 50,   // 方块/大饼
-                _ => 0
-            };
-            _pd.AddPriority(tidx, pdVal);
-            if (_pd.ActionCount != 8) return;
+            var idx = sa.GetPlayerIdIndex((uint)ev.TargetId);
+            if (!_pd.RecordMarker(idx, ev.Id0(), PriorityDict.MarkerScheme.Sigma)) return;
             sa.DebugMsg($"P5B1_二运_获取八方头标：头标记录完毕");
             sa.DebugMsg($"{_pd.ShowPriorities()}");
             _top.P5B.八方头标记录完毕 = true;   // 头标记录
@@ -113,7 +96,6 @@ public partial class TopReborn
         // 以男人方位为南，逆时针增加
         var myPriValRank = _pd.GetRankOfKey(sa.GetMyIndex());
         var myRegion = (_top.P5B.男人方位 + 1 + myPriValRank * 2) % 16;
-        _top.P5B.玩家八方方位 = myRegion;
         sa.DebugMsg($"P5B1_二运_八方波动炮站位：玩家八方方位为 {myRegion} / 16");
 
         var basePos = new Vector3(100f, 0f, _top.P5B.协作程序是远线 ? 119.75f : 111.75f);
@@ -150,29 +132,39 @@ public partial class TopReborn
             _top.P5B.塔方位类型字典.TryAdd(region, isDoubleTower);
             sa.DebugMsg($"P5B1_二运_塔收集：方位 {region} 的 {(isDoubleTower ? "双" : "单")}人塔");
 
-            if ((_top.P5B.塔方位类型字典.Count == 5 && _top.P5B.协作程序是远线) || (_top.P5B.塔方位类型字典.Count == 6 && !_top.P5B.协作程序是远线))
+            if (_top.P5B.塔方位类型字典.Count != (_top.P5B.协作程序是远线 ? 5 : 6)) return;
+            // BBY 在击退前发二传头标。即使关闭八方、击退指路也要完成阶段切换。
+            lock (_pd)
+            {
+                if (_top.当前阶段 != 5.21) return;
+                int myIndex = sa.GetMyIndex();
+                _top.P5B.玩家踩塔方位 = -1;
+                if (myIndex >= 0 && myIndex < 8 && _pd.ActionCount == 8)
+                {
+                    _top.P5B.玩家八方方位 = (_top.P5B.男人方位 + 1 + _pd.GetRankOfKey(myIndex) * 2) % 16;
+                    _top.P5B.玩家踩塔方位 = _top.P5B.FindPlayerTower(sa);
+                }
+                _pd.Init("P5二传");
+                _pd.AddPriorities(ThdBasePriorities);
+                _top.当前阶段 = 5.25;
                 _top.P5B.塔方位记录完毕 = true;
+            }
         }
     }
 
-    [ScriptMethod(name: "P5B1_二运_踩塔击退点", eventType: EventTypeEnum.ObjectChanged, eventCondition: ["DataId:regex:^(201324[56])$"],
+    [ScriptMethod(name: "P5B1_二运_踩塔击退点", eventType: EventTypeEnum.ObjectChanged, eventCondition: ["Operate:Add", "DataId:regex:^(201324[56])$"],
         userControl: true, suppress: 1000)]
     public async void P5B1_二运_踩塔击退点(Event ev, ScriptAccessory sa)
     {
-        if (_top.当前阶段 != 5.21) return;
+        if (_top.当前阶段 != 5.21 && _top.当前阶段 != 5.25) return;
         if (!await WaitUntilConditions([() => _top.P5B.塔方位记录完毕])) return;
-        _top.P5B.玩家踩塔方位 = _top.P5B.FindPlayerTower(sa);
+        if (_top.当前阶段 != 5.25 || _top.P5B.玩家踩塔方位 < 0) return;
         var basePos = new Vector3(100, 0, 102.5f);
         var rad = _top.P5B.玩家踩塔方位 * 22.5f.DegToRad();
         var myKnockBackPos = basePos.RotateAndExtend(Center, rad);
         sa.DrawGuidance(myKnockBackPos, 0, 10000, $"P5B1_二运_踩塔击退点", sa.Data.DefaultSafeColor);
         sa.DrawLine(Center, 0, 0, 10000, $"P5B1_二运_踩塔击退指引线", rad, 20f, 20f, sa.Data.DefaultSafeColor);
 
-        // 适配 BBY 的标点节奏，提前进入二运后半
-        _top.当前阶段 = 5.25;
-        _pd.Init("P5二传");
-        _pd.AddPriorities([0, 1, 2, 3, 4, 5, 6, 7]);    // 依职能顺序添加优先值
-        sa.DebugMsg($"当前阶段为：{_top.当前阶段}");
     }
 
     [ScriptMethod(name: "P5B1_二运_踩塔位置提示", eventType: EventTypeEnum.ActionEffect, eventCondition: ["ActionId:regex:^(31534)$"],
@@ -193,17 +185,6 @@ public partial class TopReborn
         _top.P5B.塔方位记录完毕 = false;
     }
 
-    [ScriptMethod(name: "P5B1_二运_塔消失转阶段（废弃）", eventType: EventTypeEnum.ObjectChanged, eventCondition: ["Operate:Remove", "DataId:regex:^(201324[56])$"],
-        userControl: Debugging, suppress: 1000)]
-    public void P5B1_二运_塔消失转阶段(Event ev, ScriptAccessory sa)
-    {
-        // if (_top.当前阶段 != 5.25) return;
-        // _top.当前阶段 = 5.25;
-        // _pd.Init("P5二传");
-        // _pd.AddPriorities([0, 1, 2, 3, 4, 5, 6, 7]);    // 依职能顺序添加优先值
-        // sa.DebugMsg($"当前阶段为：{_top.当前阶段}");
-    }
-
     [ScriptMethod(name: "———————— 《P5B2 二传》 ————————", eventType: EventTypeEnum.NpcYell, eventCondition: ["HelloayaWorld:asdf"],
         userControl: true)]
     public void P5B2_二传_分割线(Event ev, ScriptAccessory sa)
@@ -219,25 +200,8 @@ public partial class TopReborn
 
         lock (_pd)
         {
-            var mark = ev.Id0();
-            var tidx = sa.GetPlayerIdIndex((uint)ev.TargetId);
-            var targetJob = sa.GetPlayerJobByIndex(tidx);
-            sa.DebugMsg($"检测到{targetJob} 被标 ev.Id {mark}");
-            _pd.AddActionCount();
-            var pdVal = mark switch
-            {
-                0x01 => 10,    // 攻击1
-                0x02 => 20,    // 攻击2
-                0x03 => 30,    // 攻击3
-                0x04 => 40,    // 攻击4
-                0x06 => 100,   // 锁链1
-                0x07 => 110,   // 锁链2
-                0x09 => 200,   // 禁止1
-                0x10 => 210,   // 禁止2
-                _ => 0
-            };
-            _pd.AddPriority(tidx, pdVal);
-            if (_pd.ActionCount != 8) return;
+            var idx = sa.GetPlayerIdIndex((uint)ev.TargetId);
+            if (!_pd.RecordMarker(idx, ev.Id0(), PriorityDict.MarkerScheme.Standard)) return;
             sa.DebugMsg($"P5B2_二传_获取转圈头标：头标记录完毕");
             sa.DebugMsg($"{_pd.ShowPriorities()}");
             _top.P5B.转圈头标记录完毕 = true;   // 头标记录
@@ -414,6 +378,7 @@ public partial class TopReborn
             BIND2 => new Vector3(105.26f, 0, 81.74f),
             STOP1 => new Vector3(111.34f, 0, 116.22f),
             STOP2 => new Vector3(88.66f, 0, 116.22f),
+            _ => throw new ArgumentOutOfRangeException(nameof(myPriValRank))
         };
 
         if (!_top.P5B.圆环是顺时针 && myPriValRank is ATK1 or ATK2 or BIND1)

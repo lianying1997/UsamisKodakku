@@ -44,7 +44,7 @@ public partial class TopReborn
         if (!SpecialMode) return;
         if (sa.GetById(ev.SourceId) is not { } obj) return;
         if (obj.DataId != 15725) return;
-        sa.AlphaModify(obj, 0.5f);
+        sa.AlphaModify(obj, 0.3f);
     }
     
     [ScriptMethod(name: "P6_宇宙记忆_分P", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:31649"],
@@ -605,7 +605,9 @@ public partial class TopReborn
         if (_top.当前阶段 < 6) return;
         lock (_top.P6.陨石目标)
         {
-            _top.P6.陨石目标.Add(sa.GetPlayerIdIndex((uint)ev.TargetId));
+            int target = sa.GetPlayerIdIndex((uint)ev.TargetId);
+            if (target < 0 || target >= 8 || _top.P6.陨石目标.Count >= 3 || _top.P6.陨石目标.Contains(target)) return;
+            _top.P6.陨石目标.Add(target);
             if (_top.P6.陨石目标.Count < 3) return;
             _top.P6.陨石目标收集完毕 = true;
         }
@@ -724,6 +726,7 @@ public partial class TopReborn
         public void Reset(ScriptAccessory sa)
         {
             BossId = 0;
+            陨石目标收集完毕 = false;
             陨石目标 = [];
             ResetAutoAttack(sa, true);
             ResetCosmoArrow(sa);

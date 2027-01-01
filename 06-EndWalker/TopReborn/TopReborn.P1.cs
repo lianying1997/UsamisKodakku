@@ -29,6 +29,175 @@ public partial class TopReborn
         public readonly P1StateParams P1 = new();
     }
 
+    // 十位为麻将，个位为职能优先值。两阶段都只在每组恰好两人时发布结果。
+    private sealed record P1MahjongGroup(int Number, int HighPriorityPlayer, int LowPriorityPlayer)
+    {
+        public bool Contains(int playerIndex)
+            => playerIndex == HighPriorityPlayer || playerIndex == LowPriorityPlayer;
+
+        public int TowerRound => Number;
+        public int TetherRound => (Number + 1) % 4 + 1;
+    }
+
+    private static readonly uint[] P1MahjongStatusIds = [3004, 3005, 3006, 3451];
+
+    private static P1MahjongGroup? FindP1MahjongGroup(P1MahjongGroup[] groups, int playerIndex)
+    {
+        foreach (var group in groups)
+        {
+            if (group.Contains(playerIndex))
+            {
+                return group;
+            }
+        }
+        return null;
+    }
+
+    private void InitP1Mahjong(double phase, string title)
+    {
+        lock (_stateLock)
+        {
+            _top.当前阶段 = phase;
+            _top.P1.麻将分组 = [];
+            _pd.Init(title);
+            _pd.AddPriorities(HtdhBasePriorities);
+            _p1ATowerMarkRound = 0;
+        }
+    }
+
+    private static void RecordP1Mahjong(PriorityDict pd, int playerIndex, uint statusId)
+    {
+        if (playerIndex < 0 || playerIndex >= 8 || pd[playerIndex] >= 10)
+        {
+            return;
+        }
+
+        int priority;
+        switch (statusId)
+        {
+            case 3004:
+                priority = 10;
+                break;
+            case 3005:
+                priority = 20;
+                break;
+            case 3006:
+                priority = 30;
+                break;
+            case 3451:
+                priority = 40;
+                break;
+            default:
+                return;
+        }
+
+        pd.AddPriority(playerIndex, priority);
+        pd.AddActionCount();
+    }
+
+    private static P1MahjongGroup[] SolveP1MahjongGroups(PriorityDict pd)
+    {
+        if (pd.Entries.Count != 8 || pd.ActionCount != 8)
+        {
+            return [];
+        }
+
+        var sorted = pd.SelectLowestEntries(8);
+        var groups = new P1MahjongGroup[4];
+        for (int i = 0; i < 4; i++)
+        {
+            var first = sorted[i * 2];
+            var second = sorted[i * 2 + 1];
+            int number = first.Value / 10;
+            if (number < 1 || number > 4 || second.Value / 10 != number)
+            {
+                return [];
+            }
+            if (i > 0 && groups[i - 1].Number == number)
+            {
+                return [];
+            }
+            groups[i] = new P1MahjongGroup(number, first.Key, second.Key);
+        }
+        return groups;
+    }
+
+    private async void CollectP1Mahjong(Event ev, ScriptAccessory sa, double phase)
+    {
+        if (ev.SourceId == 0)
+        {
+            return;
+        }
+
+        int runId = _runId;
+        lock (_stateLock)
+        {
+            if (_top.当前阶段 != phase || _top.P1.麻将分组.Length != 0)
+            {
+                return;
+            }
+            int playerIndex = sa.GetPlayerIdIndex((uint)ev.TargetId);
+            if (playerIndex < 0 || playerIndex >= 8 || _pd[playerIndex] >= 10)
+            {
+                return;
+            }
+
+            RecordP1Mahjong(_pd, playerIndex, ev.StatusId);
+            if (_pd.ActionCount == 8)
+            {
+                _top.P1.麻将分组 = SolveP1MahjongGroups(_pd);
+                PublishP1CommanderPlan(sa);
+            }
+            if (_pd.ActionCount != 1)
+            {
+                return;
+            }
+        }
+
+        // 第一个有效事件安排一次补查，个人指路不依赖 Commander 是否开启。
+        await Task.Delay(150);
+        lock (_stateLock)
+        {
+            if (runId != _runId || _top.当前阶段 != phase || _top.P1.麻将分组.Length != 0)
+            {
+                return;
+            }
+            FillMissingP1Mahjong(sa);
+            PublishP1CommanderPlan(sa);
+            if (_top.P1.麻将分组.Length == 0)
+            {
+                sa.DebugMsg($"P1 麻将分组尚未齐全，已记录 {_pd.ActionCount} 人，继续等待事件");
+            }
+        }
+    }
+
+    // 仅当 StatusAdd 没有收齐时，用队员身上的状态补齐缺项。
+    private void FillMissingP1Mahjong(ScriptAccessory sa)
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            if (_pd[i] >= 10)
+            {
+                continue;
+            }
+            var player = GetPartyBattleChara(sa, i);
+            if (player == null)
+            {
+                continue;
+            }
+            foreach (uint statusId in P1MahjongStatusIds)
+            {
+                if (!player.HasStatus(statusId))
+                {
+                    continue;
+                }
+                RecordP1Mahjong(_pd, i, statusId);
+                break;
+            }
+        }
+        _top.P1.麻将分组 = SolveP1MahjongGroups(_pd);
+    }
+
     #region P1A 循环程序
 
     [ScriptMethod(name: "———————— 《P1A 循环程序》 ————————", eventType: EventTypeEnum.NpcYell, eventCondition: ["HelloayaWorld:asdf"],
@@ -43,35 +212,20 @@ public partial class TopReborn
         if (!SpecialMode) return;
         if (sa.GetById(ev.SourceId) is not { } obj) return;
         if (obj.DataId != 15708) return;
-        sa.AlphaModify(obj, 0.5f);
+        sa.AlphaModify(obj, 0.3f);
     }
     
     [ScriptMethod(name: "P1A_循环程序_分P", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:31491"], userControl: Debugging)]
     public void P1A_循环程序_分P(Event ev, ScriptAccessory sa)
     {
-        _top.当前阶段 = 1.1;
+        InitP1Mahjong(1.1, "P1线塔");
         sa.DebugMsg($"当前阶段为：{_top.当前阶段}");
         _top.P1.BossId = ev.TargetId;
-        _pd.Init("P1线塔");
-        _pd.AddPriorities([2, 3, 1, 8, 4, 5, 6, 7]);    // 数值越低，代表优先级越高
     }
 
     [ScriptMethod(name: "P1A_循环程序_Buff记录", eventType: EventTypeEnum.StatusAdd, eventCondition: ["StatusID:regex:^(3004|3005|3006|3451)$"], userControl: Debugging)]
     public void P1A_循环程序_Buff记录(Event ev, ScriptAccessory sa)
-    {
-        if (_top.当前阶段 != 1.1) return;
-        if (ev.SourceId == 0x00000000) return;
-        var idx = sa.GetPlayerIdIndex((uint)ev.TargetId);
-        var priVal = ev.StatusId switch
-        {
-            3004 => 10,
-            3005 => 20,
-            3006 => 30,
-            3451 => 40,
-            _ => 0
-        };
-        _pd.AddPriority(idx, priVal);
-    }
+        => CollectP1Mahjong(ev, sa, 1.1);
 
     [ScriptMethod(name: "P1A_循环程序_塔收集", eventType: EventTypeEnum.ObjectChanged, eventCondition: ["Operate:Add", "DataId:2013245"], userControl: Debugging)]
     public async void P1A_循环程序_塔收集(Event ev, ScriptAccessory sa)
@@ -136,15 +290,16 @@ public partial class TopReborn
         if (_top.当前阶段 != 1.1) return;
         var runId = _runId;
         if (!await WaitUntilConditions([() => _top.P1.每轮塔收集完毕])) return;
-        int  myIndex      = sa.GetMyIndex();
-        int  myPriVal     = _pd[myIndex];
-        int  myTowerRound = myPriVal / 10;
-        int  myLineRound  = (myTowerRound - 1 + 2) % 4 + 1;
-        int  myPriority   = _pd.GetRankOfKey(myIndex);   // 升序排列，从0开始，偶数则优先级高，奇数则优先级低
-        bool isHighPrior  = myPriority % 2 == 0;
-
         try
         {
+            if (!await WaitUntilConditions([() => _top.P1.麻将分组.Length == 4]) ||
+                runId != _runId || _top.当前阶段 != 1.1) return;
+            int myIndex = sa.GetMyIndex();
+            var myGroup = FindP1MahjongGroup(_top.P1.麻将分组, myIndex);
+            if (myGroup == null) return;
+            int myTowerRound = myGroup.TowerRound;
+            int myLineRound = myGroup.TetherRound;
+            bool isHighPrior = myGroup.HighPriorityPlayer == myIndex;
             if (_top.P1.线塔轮次 == myTowerRound)
             {
                 var myTower = isHighPrior ? _top.P1.塔字典.MinBy(kvp => kvp.Key) : _top.P1.塔字典.MaxBy(kvp => kvp.Key);
@@ -189,7 +344,7 @@ public partial class TopReborn
         }
         finally
         {
-            _top.P1.每轮塔收集完毕 = false;
+            if (runId == _runId) _top.P1.每轮塔收集完毕 = false;
         }
     }
 
@@ -201,22 +356,30 @@ public partial class TopReborn
         await WaitUntilConditions([() => _top.P1.每轮塔收集完毕], timeoutMs: 1000);
         if (runId != _runId || _top.当前阶段 != 1.1) return;
 
-        int  myIndex      = sa.GetMyIndex();
-        int  myPriVal     = _pd[myIndex];
-        int  myTowerRound = myPriVal / 10;
-        int  myLineRound  = (myTowerRound - 1 + 2) % 4 + 1;
+        var groups = _top.P1.麻将分组;
+        int myIndex = sa.GetMyIndex();
+        var myGroup = FindP1MahjongGroup(groups, myIndex);
+        if (myGroup == null || myGroup.TetherRound != _top.P1.线塔轮次) return;
 
-        if (_top.P1.线塔轮次 != myLineRound) return;
-
-        int  myPriority     = _pd.GetRankOfKey(myIndex);  // 升序排列，从0开始，偶数则优先级高，奇数则优先级低
-        int  targetPriority = (myPriority - 2 + 8) % 8;             // 需要接线玩家的优先级Idx
-        var  targetPartyIndex = _pd.GetEntryAtRank(targetPriority).Key;
+        // 接前一组同优先级玩家的线，一麻接四麻。
+        int prevNumber = myGroup.Number == 1 ? 4 : myGroup.Number - 1;
+        P1MahjongGroup? prevGroup = null;
+        foreach (var group in groups)
+        {
+            if (group.Number == prevNumber)
+            {
+                prevGroup = group;
+                break;
+            }
+        }
+        if (prevGroup == null) return;
+        int targetPartyIndex = myGroup.HighPriorityPlayer == myIndex
+            ? prevGroup.HighPriorityPlayer
+            : prevGroup.LowPriorityPlayer;
 
         var dp = sa.DrawLine(ev.TargetId, sa.Data.PartyList[targetPartyIndex], 0, 9000,
             $"P1_循环程序_R{_top.P1.线塔轮次}_接线标记", 0, 5, 10, sa.Data.DefaultSafeColor, byY: true, draw: false);
         sa.Method.SendDraw(DrawModeEnum.Imgui, DrawTypeEnum.Line, dp);
-
-        // sa.DebugMsg($"玩家优先级升序序列为 {myPriority}，需接序列为 {targetPriority} {sa.GetPlayerJobByIndex(targetPartyIndex)} 的线");
     }
 
     [ScriptMethod(name: "P1A_循环程序_接线标记移除", eventType: EventTypeEnum.Tether, eventCondition: ["Id:0059"], userControl: Debugging)]
@@ -244,9 +407,18 @@ public partial class TopReborn
                 if (runId != _runId || _top.当前阶段 != 1.1) return;
                 if (_top.P1.前一轮绘图清除完毕) return;
 
-                if (!_pd.Entries.TryGetValue(index, out var entry) || entry.Value < 10) return;
-                var lineRound = (entry.Value / 10 + 1) % 4 + 1;
-                if (lineRound != _top.P1.线塔轮次) return;
+                var groups = _top.P1.麻将分组;
+                if (groups.Length != 4) return;
+                bool isCurrentTetherPlayer = false;
+                foreach (var group in groups)
+                {
+                    if (group.TetherRound == _top.P1.线塔轮次 && group.Contains(index))
+                    {
+                        isCurrentTetherPlayer = true;
+                        break;
+                    }
+                }
+                if (!isCurrentTetherPlayer) return;
 
                 if (sa.GetById(member) is not IBattleChara player) return;
                 if (Vector3.DistanceSquared(player.Position, Center) < 5f * 5f) return;
@@ -272,28 +444,13 @@ public partial class TopReborn
     [ScriptMethod(name: "P1B_全能之主_分P", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:31499"], userControl: Debugging)]
     public void P1B_全能之主_分P(Event ev, ScriptAccessory sa)
     {
-        _top.当前阶段 = 1.2;
-        _pd.Init("P1全能之主");
-        _pd.AddPriorities([2, 3, 1, 8, 4, 5, 6, 7]);    // 数值越低，代表优先级越高
+        InitP1Mahjong(1.2, "P1全能之主");
         _top.P1.全能之主轮次 = 1;
     }
 
     [ScriptMethod(name: "P1B_全能之主_Buff记录", eventType: EventTypeEnum.StatusAdd, eventCondition: ["StatusID:regex:^(3004|3005|3006|3451)$"], userControl: Debugging)]
     public void P1B_全能之主_Buff记录(Event ev, ScriptAccessory sa)
-    {
-        if (_top.当前阶段 != 1.2) return;
-        if (ev.SourceId == 0x00000000) return;
-        var idx = sa.GetPlayerIdIndex((uint)ev.TargetId);
-        var priVal = ev.StatusId switch
-        {
-            3004 => 10,
-            3005 => 20,
-            3006 => 30,
-            3451 => 40,
-            _ => 0
-        };
-        _pd.AddPriority(idx, priVal); 
-    }
+        => CollectP1Mahjong(ev, sa, 1.2);
 
     [ScriptMethod(name: "P1B_全能之主_顺逆时针记录", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:regex:^(31501|32368)$"], userControl: Debugging)]
     public void P1B_全能之主_顺逆时针记录(Event ev, ScriptAccessory sa)
@@ -333,15 +490,16 @@ public partial class TopReborn
         if (_top.P1.全能之主起跑线绘制完毕) return;
         _top.P1.全能之主起跑线绘制完毕 = true;
 
-        int  myIndex      = sa.GetMyIndex();
-        int  myPriority   = _pd.GetRankOfKey(myIndex);   // 升序排列，从0开始，偶数则优先级高，奇数则优先级低
-        bool isHighPrior  = myPriority % 2 == 0;
-
-        if (!await WaitUntilConditions([() => _top.P1.全能之主第一次角度寄存完毕事件], timeoutMs: 6000)) return;
+        if (!await WaitUntilConditions([() => _top.P1.全能之主第一次角度寄存完毕事件,
+            () => _top.P1.麻将分组.Length == 4], timeoutMs: 6000)) return;
         if (_top.当前阶段 != 1.2) return;
+        int myIndex = sa.GetMyIndex();
+        var myGroup = FindP1MahjongGroup(_top.P1.麻将分组, myIndex);
+        if (myGroup == null) return;
+        bool isHighPrior = myGroup.HighPriorityPlayer == myIndex;
         var startRegion = _top.P1.全能之主第一次角度寄存.RadianToRegion(12, 8, isDiagDiv: true);
         startRegion = (startRegion + 3) % 12;     // 某个安全区角度
-        sa.DebugMsg($"某个安全区角度是：{startRegion}，我是高优先级：{isHighPrior}，我排第 {myPriority}");
+        sa.DebugMsg($"某个安全区角度是：{startRegion}，我是高优先级：{isHighPrior}，麻将为 {myGroup.Number}");
         var isNotMyRegion = startRegion < 6 ^ isHighPrior;
         if (isNotMyRegion)
             startRegion = (startRegion + 6) % 12;
@@ -506,6 +664,7 @@ public partial class TopReborn
 
     private class P1StateParams
     {
+        public volatile P1MahjongGroup[] 麻将分组 = [];
         public ulong BossId = 0;
 
         public Dictionary<int, Vector3> 塔字典 = new();
@@ -527,6 +686,7 @@ public partial class TopReborn
 
         public void Reset(ScriptAccessory sa)
         {
+            麻将分组 = [];
             BossId = 0;
             塔字典 = new Dictionary<int, Vector3>();
             线塔轮次 = 0;

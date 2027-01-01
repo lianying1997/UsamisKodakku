@@ -43,7 +43,7 @@ public partial class TopReborn
         if (!SpecialMode) return;
         if (sa.GetById(ev.SourceId) is not { } obj) return;
         if (obj.DataId != 15717) return;
-        sa.AlphaModify(obj, 0.5f);
+        sa.AlphaModify(obj, 0.3f);
     }
     
     [ScriptMethod(name: "P3A_你好世界_初始八方", eventType: EventTypeEnum.Targetable, eventCondition: ["DataId:15717"], userControl: true)]
@@ -137,13 +137,25 @@ public partial class TopReborn
                 AddTowerParam(ref _top.P3.红塔位置, region);
             else
                 AddTowerParam(ref _top.P3.蓝塔位置, region);
-            if (_top.P3.红塔位置 / 100 + _top.P3.蓝塔位置 / 100 < 4) return;
+            if (_top.P3.红塔位置 / 100 != 2 || _top.P3.蓝塔位置 / 100 != 2) return;
             _top.P3.红蓝塔方位记录 = true;
         }
-        void AddTowerParam(ref int towerParam, int region)
+    }
+
+    private static void AddTowerParam(ref int towerParam, int region)
+    {
+        // 百位是已收集的不同塔数，十位和个位分别记录两个方位。
+        if (region < 0 || region > 7 || towerParam >= 200)
         {
-            towerParam += region * (towerParam > 0 ? 1 : 10);
-            towerParam += 100;
+            return;
+        }
+        if (towerParam == 0)
+        {
+            towerParam = 100 + region * 10;
+        }
+        else if (towerParam.GetDecimalDigit(1) != region)
+        {
+            towerParam += 100 + region;
         }
     }
 
@@ -361,25 +373,8 @@ public partial class TopReborn
 
         lock (_pd)
         {
-            var mark = ev.Id0();
-            var tidx = sa.GetPlayerIdIndex((uint)ev.TargetId);
-            var targetJob = sa.GetPlayerJobByIndex(tidx);
-            sa.DebugMsg($"检测到{targetJob} 被标 ev.Id {mark}");
-            _pd.AddActionCount();
-            var pdVal = mark switch
-            {
-                0x01 => 10,    // 攻击1
-                0x02 => 20,    // 攻击2
-                0x03 => 30,    // 攻击3
-                0x04 => 40,    // 攻击4
-                0x05 => 50,    // 攻击5
-                0x06 => 110,   // 锁链1
-                0x07 => 120,   // 锁链2
-                0x08 => 130,   // 锁链3
-                _ => 0
-            };
-            _pd.AddPriority(tidx, pdVal);
-            if (_pd.ActionCount != 8) return;
+            var idx = sa.GetPlayerIdIndex((uint)ev.TargetId);
+            if (!_pd.RecordMarker(idx, ev.Id0(), PriorityDict.MarkerScheme.Monitor)) return;
             sa.DebugMsg($"P3B_小电视_记录头标：头标记录完毕");
             sa.DebugMsg($"{_pd.ShowPriorities()}");
             _top.P3.小电视头标记录 = true;   // 头标记录
@@ -411,19 +406,8 @@ public partial class TopReborn
     {
         if (_top.当前阶段 != 3.1) return;
         var runId = _runId;
-        var hasMarker = await WaitUntilConditions([() => _top.P3.小电视头标记录], timeoutMs: 2500);
+        await WaitUntilConditions([() => _top.P3.小电视头标记录], timeoutMs: 2500);
         if (runId != _runId || _top.当前阶段 != 3.1) return;
-        if (!hasMarker)
-        {
-            sa.DebugMsg($"未在一定时间内检测到头标，启用HTDH优先级排列");
-            for (int i = 0; i < sa.Data.PartyList.Count; i++)
-            {
-                var obj = sa.GetById(sa.Data.PartyList[i]);
-                if (obj is null) continue;
-                if (!((IBattleChara)obj).HasStatusAny([3452, 3453])) continue;
-                _pd.AddPriority(i, 100);
-            }
-        }
         if (!await WaitUntilConditions([() => _top.P3.光头扫描方向记录], timeoutMs: 10000)) return;
         if (_top.当前阶段 != 3.1) return;
 
@@ -434,7 +418,8 @@ public partial class TopReborn
             new(93.0f, 0, 82.0f), new(86.0f, 0, 92.5f), new(86.0f, 0, 107.5f)
         ];
 
-        var myRank = _pd.GetRankOfKey(sa.GetMyIndex());
+        var myRank = GetMarkerOrPlanRank(CommanderMechanic.P3BMonitor, sa.GetMyIndex());
+        if (myRank < 0) return;
         var myPos = staticPos[myRank];
         if (!_top.P3.光头小电视方向打右 && myRank is 0 or 3 or 4 or 5)
             myPos = myPos.FoldPointHorizon(Center.X);
@@ -454,7 +439,7 @@ public partial class TopReborn
         await WaitUntilConditions([() => _top.P3.小电视头标记录], timeoutMs: 3000);
         if (runId != _runId || _top.当前阶段 != 3.1) return;
 
-        int myBindRank = _pd.GetRankOfKey(sa.GetMyIndex()) - 5;
+        int myBindRank = GetMarkerOrPlanRank(CommanderMechanic.P3BMonitor, sa.GetMyIndex()) - 5;
         if (myBindRank < 0) return;
 
         // 基于光头扫右，玩家扫右
@@ -503,7 +488,7 @@ public partial class TopReborn
         // 1. 判断进入条件
         if (!await WaitUntilConditions([() => _top.P3.小电视玩家面向记录], timeoutMs: 10000)) return;
         if (_top.当前阶段 != 3.1) return;
-        int myBindRank = _pd.GetRankOfKey(sa.GetMyIndex()) - 5;
+        int myBindRank = GetMarkerOrPlanRank(CommanderMechanic.P3BMonitor, sa.GetMyIndex()) - 5;
         if (myBindRank < 0) return;
 
         var myObject = sa.Data.MyObject;

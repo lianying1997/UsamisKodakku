@@ -62,7 +62,7 @@ public partial class TopReborn
     public void P5A1_一运_眼睛激光(Event ev, ScriptAccessory sa)
     {
         if (_top.当前阶段 != 5.1) return;
-        var rot = ev.Index() - 1;
+        if (!ev.TryGetEyeRegion(out var rot)) return;
         var basePos = new Vector3(100, 0, 80);
         var eyePos = basePos.RotateAndExtend(Center, -45f.DegToRad() * rot);
         sa.DrawRect(eyePos, Center, 7500, 12500, "P5A1_一运_眼睛激光", 0, 16, 40, sa.Data.DefaultDangerColor);
@@ -105,23 +105,8 @@ public partial class TopReborn
 
         lock (_pd)
         {
-            var mark = ev.Id0();
-            var tidx = sa.GetPlayerIdIndex((uint)ev.TargetId);
-            var targetJob = sa.GetPlayerJobByIndex(tidx);
-            sa.DebugMsg($"检测到{targetJob} 被标 ev.Id {mark}");
-            _pd.AddActionCount();
-            var pdVal = mark switch
-            {
-                1 => 10,    // 攻击1
-                2 => 20,    // 攻击2
-                3 => 30,    // 攻击3
-                4 => 40,    // 攻击4
-                6 => 100,   // 锁链1
-                7 => 200,   // 锁链2
-                _ => 0
-            };
-            _pd.AddPriority(tidx, pdVal);
-            if (_pd.ActionCount != 6) return;
+            var idx = sa.GetPlayerIdIndex((uint)ev.TargetId);
+            if (!_pd.RecordMarker(idx, ev.Id0(), PriorityDict.MarkerScheme.Delta)) return;
             sa.DebugMsg($"P5_一运_记录头标：头标记录完毕");
             sa.DebugMsg($"{_pd.ShowPriorities()}");
             _top.P5A.头标记录 = true;   // 头标记录
@@ -216,32 +201,31 @@ public partial class TopReborn
     {
         if (_top.当前阶段 != 5.1) return;
 
-        const uint BLUE_ROCKET  = 15709;
-        // const uint YELLOW_ROCKET = 15710;
-
-        var myPos = sa.Data.MyObject.Position;
-
-        // 1. 计算玩家四分之一半场
-        if (_top.P5A.玩家四分之一半场 < 0)
-            _top.P5A.玩家四分之一半场 = myPos.GetRadian(Center).RadianToRegion(4, isDiagDiv: false);
-
-        // 2. 判断拳头四分之一半场
-        int mobRegion = ev.SourcePosition.GetRadian(Center).RadianToRegion(4, isDiagDiv: false);
-        if (mobRegion != _top.P5A.玩家四分之一半场) return;
-
-        // 3. 统计
-        lock (_pd)
+        const uint BLUE_ROCKET = 15709;
+        var state = _top.P5A;
+        var region = ev.SourcePosition.GetRadian(Center).RadianToRegion(4, isDiagDiv: false);
+        lock (state.已记录拳头)
         {
-            _pd.AddActionCount();
-            _top.P5A.拳头数量++;
-            _top.P5A.拳头颜色 += ev.DataId() == BLUE_ROCKET ? 1 : -1;
+            if (state.玩家四分之一半场 < 0)
+            {
+                state.玩家四分之一半场 = sa.Data.MyObject.Position.GetRadian(Center).RadianToRegion(4, isDiagDiv: false);
+            }
 
-            sa.DebugMsg($"玩家半场刷出第{_top.P5A.拳头数量}个拳头，" + $"颜色{(ev.DataId() == BLUE_ROCKET ? "蓝" : "黄")}，" + $"颜色累计值={_top.P5A.拳头颜色}");
+            // 本象限两只拳头即可判定同色，头标和其他象限不参与计数。
+            if (region != state.玩家四分之一半场
+                || ev.SourceId == 0
+                || state.拳头数量 >= 2
+                || !state.已记录拳头.Add(ev.SourceId))
+            {
+                return;
+            }
+            state.拳头颜色 += ev.DataId() == BLUE_ROCKET ? 1 : -1;
+            if (state.拳头数量 < 2)
+            {
+                return;
+            }
+            state.拳头记录 = true;
         }
-
-        // 4. 14 只怪（6 头标 + 8 拳头）全部刷完
-        if (_pd.ActionCount != 14) return;
-        _top.P5A.拳头记录 = true;
         sa.Method.RemoveDraw($"P5A1_一运_待命地点.*");
     }
 
@@ -717,7 +701,8 @@ public partial class TopReborn
         public int 蟑螂位置 = 0;
         public int 光头位置 = 0;
         public int 玩家四分之一半场 = -1;
-        public int 拳头数量 = 0;
+        public readonly HashSet<ulong> 已记录拳头 = new();
+        public int 拳头数量 => 已记录拳头.Count;
         public int 拳头颜色 = 0;
         public int 玩家引导激光手方位 = 0;
         public int 光头左右扫描 = 0;
@@ -745,8 +730,17 @@ public partial class TopReborn
             蟑螂位置 = 0;
             光头位置 = 0;
             玩家四分之一半场 = -1;
-            拳头数量 = 0;
-            拳头颜色 = 0;
+            lock (已记录拳头)
+            {
+                已记录拳头.Clear();
+                拳头颜色 = 0;
+                拳头记录 = false;
+            }
+            远线搭档记录 = false;
+            头标记录 = false;
+            光头蟑螂定位 = false;
+            盾连击记录 = false;
+            蟑螂左右刀记录 = false;
             玩家引导激光手方位 = 0;
             光头左右扫描 = 0;
             玩家左右扫描 = 0;
