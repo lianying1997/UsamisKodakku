@@ -67,10 +67,12 @@ public partial class TopReborn
             _runId++;
             _top = new RuntimeParams();
             _pd.Init("初始化");
+            ResetCommanderState();
         }
         DrawTools.ResetLifecycle();
         ResetSupportUnitVisibility(sa);
         sa.Method.RemoveDraw(".*");
+        CommanderMarkClear(sa);
         sa.Method.ClearFrameworkUpdateAction(this);
         sa.DebugMsg($"脚本 {Name} v{Version}{DebugVersion} 完成初始化，_runId {_runId}");
     }

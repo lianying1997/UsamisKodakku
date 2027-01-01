@@ -349,7 +349,7 @@ public partial class TopReborn
         // 使用严重错误读条提前进入小电视
         _top.当前阶段 = 3.1;
         _pd.Init("P3B小电视");
-        _pd.AddPriorities([2, 3, 1, 7, 4, 5, 6, 7]);
+        _pd.AddPriorities([2, 3, 1, 8, 4, 5, 6, 7]);
     }
 
     [ScriptMethod(name: "P3B_小电视_记录头标", eventType: EventTypeEnum.Marker, eventCondition: ["Operate:Add", "Id:regex:^(0[12345678])$"],
